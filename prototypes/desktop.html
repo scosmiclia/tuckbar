@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Tuckbar · 交互桌面</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192239;--sub:#4e596d;--glass:#f5f8ffce;--line:#30385524;--hover:#535a7620;--focus:#0863d7;--size:clamp(42px,4.6vw,60px);--gap:9px;--round:22px;color-scheme:light}
+body{margin:0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);overflow:hidden;background:#182541}
+body.dark{--ink:#fff;--sub:#ced4e6;--glass:#162032da;--line:#ffffff2b;--hover:#ffffff22;--focus:#91ccff;color-scheme:dark}
+button{color:inherit;font:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:9px;transition:background .15s}
+button:hover,button[aria-expanded=true]{background:var(--hover)}
+button:focus-visible{outline:3px solid var(--focus);outline-offset:-2px}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+svg{display:block;pointer-events:none}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+.dark #sky{filter:hue-rotate(31deg) saturate(.85) brightness(.56)}
+header,.row,#shelf,nav,.group,.tile,.glass{display:flex;align-items:center}
+header{background:var(--glass);backdrop-filter:blur(20px);height:38px;padding:0 16px;gap:10px;font-size:13px}
+header button{display:flex;gap:7px;align-items:center;padding:6px 8px}
+header strong{font-size:14px;letter-spacing:-.4px}
+header time{font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.muted,small{color:var(--sub);font-size:12px}
+.glass{background:var(--glass);border:1px solid #ffffff65;box-shadow:0 18px 45px #09162e36,0 2px 5px #10244c1c;backdrop-filter:blur(32px) saturate(1.4);border-radius:var(--round);position:fixed;flex-direction:column;align-items:stretch}
+#shelf{bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);flex-direction:row;gap:10px;padding:9px;overflow-x:auto;scrollbar-width:thin}
+nav{gap:var(--gap)}
+#running{border-left:1px solid var(--line);padding-left:10px}
+#running:empty{display:none}
+.tile,.group{position:relative;flex-direction:column;justify-content:center;gap:4px;font-size:12px;min-width:var(--size);padding:4px 2px}
+#shelf button{width:var(--size);height:calc(var(--size) + 19px);white-space:nowrap}
+.icon,.cluster{width:calc(var(--size) - 6px);aspect-ratio:1;border-radius:26%;display:grid;place-items:center;box-shadow:inset 0 1px 1px #ffffff6b,0 2px 4px #15234122;flex:none;pointer-events:none}
+.icon{color:white;background:linear-gradient(155deg,var(--a),var(--b))}
+.icon svg{width:64%;height:64%;filter:drop-shadow(0 1px 1px #15264126)}
+.cluster{background:#777f9935;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;padding:9%;gap:7%}
+.cluster .icon{width:100%;box-shadow:none}
+#running .tile:after{content:"";height:4px;width:4px;border-radius:4px;background:var(--sub)}
+#running .tile[aria-pressed=true]:after{width:14px;background:var(--focus)}
+.drop{box-shadow:inset 0 0 0 2px var(--focus);background:var(--hover)}
+#folder{bottom:calc(var(--size) + 70px);width:min(364px,calc(100vw - 24px));padding:16px;max-height:calc(100dvh - var(--size) - 122px);overflow:auto}
+.row{gap:10px}
+h2{font-size:17px;margin:0;letter-spacing:-.25px}
+#items{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0 12px;gap:4px;--size:56px}
+#items button{gap:8px;padding:7px 0;min-width:0}
+#items span{font-size:12px}
+.close{font-size:20px;width:28px;height:28px;line-height:1;color:var(--sub)}
+footer{border-top:1px solid var(--line);padding-top:12px;text-align:center;font-size:12px;color:var(--sub)}
+#status{top:46px;right:12px;width:min(304px,calc(100% - 24px));padding:16px;gap:10px}
+#status .line{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid var(--line)}
+#status button{padding:9px;text-align:left;background:var(--hover)}
+#stage{width:min(500px,calc(100% - 28px));left:50%;top:44%;transform:translate(-50%,-50%);padding:15px 18px;gap:13px;max-height:calc(100dvh - 170px);overflow:auto}
+#stage .icon{width:34px}
+#stage button{background:var(--hover);padding:7px 11px;font-size:13px}
+#stage .preview{border-radius:14px;height:clamp(85px,24vh,230px);display:grid;place-items:center;background:linear-gradient(145deg,var(--a),var(--b));color:white}
+.preview svg{width:64px}
+#notice{position:fixed;top:54px;left:50%;transform:translateX(-50%);padding:9px 15px;background:#172339;color:white;border-radius:12px;font-size:13px;text-align:center;max-width:95vw}
+#notice:empty{display:none}
+@media(max-width:640px){header{padding:0 6px;gap:2px}header .muted,header time{display:none}#shelf{bottom:10px;--gap:5px;padding:7px;max-width:calc(100% - 12px)}#folder{bottom:calc(var(--size) + 62px)}#items{--size:49px}#stage .row{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}button:active{transform:none}}
+</style>
+<svg id="sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+ <linearGradient id="air" x2="0" y2="1"><stop stop-color="#6078ba"/><stop offset=".35" stop-color="#ebafac"/><stop offset=".58" stop-color="#ffd090"/><stop offset="1" stop-color="#664f80"/></linearGradient>
+ <linearGradient id="water" x2=".15" y2="1"><stop stop-color="#f9b694"/><stop offset=".35" stop-color="#a68fab"/><stop offset="1" stop-color="#23385c"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#fff5bd"/><stop offset="1" stop-color="#ffb275" stop-opacity="0"/></radialGradient>
+ <filter id="noise"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<path fill="url(#air)" d="M0 0h1600v1000H0z"/>
+<circle fill="url(#glow)" cx="990" cy="455" r="470"/>
+<circle fill="#fff6cf" cx="990" cy="455" r="78"/>
+<path fill="#b88696" d="M0 400Q220 390 460 490T860 523Q1080 500 1130 464T1600 380V620H0Z"/>
+<path fill="#8c7291" d="M0 335C240 340 340 497 570 524S750 551 910 562Q1140 536 1300 455T1600 392V610H0Z"/>
+<path fill="#695e86" d="M0 396C86 373 208 463 295 491S470 536 610 550L775 580H0ZM1030 579C1190 535 1244 562 1410 462L1600 407V583Z"/>
+<path fill="url(#water)" d="M0 572H1600V1000H0Z"/>
+<g id="waves" fill="#fff3c3"></g>
+<path fill="#454976" d="M0 386C145 450 167 533 376 561L603 599 0 619ZM1600 424Q1490 438 1390 528T1100 621L1600 649Z"/>
+<path fill="#27385c" d="M0 500C158 508 235 617 400 633L704 708 0 740ZM1600 487C1430 509 1464 638 1275 644L1065 683 1600 709Z"/>
+<path fill="#132740" d="M0 566Q153 591 240 681T615 796L0 965ZM1600 578Q1496 597 1420 716L1180 776 951 880 1600 821Z"/>
+<path fill="#0c1a34" d="M0 669L175 784 380 818 920 1000H0ZM1600 682L1444 792 1290 802 858 1000H1600Z"/>
+<path d="M737 321q14 -4 21 5 8 -13 20 -11m-89 -20q10 -3 16 4 5 -8 13 -7m59 12q11 -3 15 4 5 -8 15 -7" fill="none" stroke="#483857" stroke-width="3" stroke-linecap="round"/>
+<path filter="url(#noise)" opacity=".10" d="M0 0h1600v1000H0z"/>
+</svg>
+<header>
+ <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4h20v5H2zM5 11h6v9H5zM13 11h6v6h-6z"/></svg>
+ <strong>Tuckbar</strong><span class="muted">交互原型</span>
+ <div class="spacer"></div>
+ <button id="theme">切换夜景</button>
+ <button id="meter" aria-controls="status" aria-expanded="false"></button>
+ <time id="clock"></time>
+</header>
+<main id="stage" class="glass" hidden></main>
+<div id="notice" role="status"></div>
+<aside id="folder" class="glass" aria-label="分组内容" hidden>
+ <div class="row"><h2 id="title"></h2><small id="count"></small><div class="spacer"></div><button class="close" aria-label="收起分组">×</button></div>
+ <nav id="items" aria-label="组内应用"></nav>
+ <footer>点击启动 · 拖动排序 · 键盘用 Shift + ← / →</footer>
+</aside>
+<aside id="status" class="glass" hidden>
+ <h2>桌面概览</h2><small>本地演示 · 不读取系统数据</small>
+ <div class="line">运行中的应用<b id="runningCount"></b></div>
+ <div class="line">应用分组<b id="groupCount"></b></div>
+ <div class="line">排列偏好<b id="storageStatus"></b></div>
+ <button id="reset">恢复示例排序</button>
+</aside>
+<div id="shelf" class="glass">
+ <nav id="groups" aria-label="分组"></nav>
+ <nav id="running" aria-label="运行中的应用"></nav>
+</div>
+<script>
+const $ = id => document.getElementById(id)
+const apps = {
+  Ink: ['#679aff','#3534b4','M4 20l2-6L17 3l4 4L10 18zM14 6l4 4M4 20l6-2'],
+  Prism: ['#ff9274','#c52b83','M12 3L2 20h20ZM12 3v11l10 6M12 14L2 20'],
+  Frame: ['#54cbbf','#10768c','M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M3 13l5-4 6 6 3-3 4 4'],
+  Loop: ['#bb8afa','#6f3dd0','M12 12C2-4-3 25 9 16l6-8C27-1 22 28 12 12Z'],
+  Orbit: ['#46cfff','#0962d9','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3q-9 9 0 18 9-9 0-18M3 12h18'],
+  Atlas: ['#7ed8a6','#209967','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6 3V6'],
+  Post: ['#ffad42','#ed5234','M2 5h20v14H2ZM2 5l10 8L22 5'],
+  Pulse: ['#ff799c','#e12954','M2 12h5l3-8 4 16 3-8h5'],
+  Echo: ['#7b7df4','#4133a2','M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4'],
+  Reel: ['#fd99ca','#b73578','M5 3v18l15-9z'],
+  Shell: ['#576a87','#151c32','M4 5l7 7-7 7m9 0h7'],
+  Calc: ['#6c99b7','#293e63','M3 7h6M6 4v6m8-3h7M4 15l5 5m-5 0 5-5m6 1h6m-6 4h6'],
+  Memo: ['#ffce55','#f18b2a','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3'],
+  Vault: ['#62d4d0','#1982b2','M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2'],
+  Talk: ['#8add63','#17a36d','M21 11a9 8 0 1 0-14 7l-2 4 7-3a9 8 0 0 0 9-8ZM8 11h.1m4 0h.1m4 0h.1'],
+  Wave: ['#40caef','#3260ee','M2 9q5-5 10 0t10 0M2 15q5-5 10 0t10 0']
+}
+const defaults = [
+  ['创作',['Ink','Prism','Frame','Loop']], ['浏览',['Orbit','Atlas','Post','Pulse']],
+  ['交流',['Talk','Wave']], ['影音',['Echo','Reel']], ['工具',['Shell','Calc','Memo','Vault']]
+]
+const key = 'tuckbar.layout.v1'
+let layout = structuredClone(defaults), stored = '默认', timer
+let running = ['Orbit','Ink','Echo'], active = '', opened = '创作', drag = null
+function notify(text) {
+  $('notice').textContent = text
+  clearTimeout(timer)
+  timer = setTimeout(() => $('notice').textContent = '', 3000)
+}
+function permutation(a,b) {
+  return Array.isArray(a) && a.length === b.length && b.every(v => a.includes(v))
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+  if (saved !== null) {
+    if (!Array.isArray(saved) || !permutation(saved.map(g => g[0]), defaults.map(g => g[0])) ||
+        !saved.every(([name,list]) => permutation(list, defaults.find(g => g[0] === name)[1]))) throw Error()
+    layout = saved
+    stored = '已保存'
+  }
+} catch {
+  stored = '使用示例'
+  notify('无法读取排序，已载入示例')
+}
+function save() {
+  try {
+    localStorage.setItem(key,JSON.stringify(layout))
+    stored = '已保存'
+  } catch {
+    stored = '仅本次有效'
+    notify('无法保存，排序仅本次有效')
+  }
+}
+function glyph(name) {
+  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+apps[name][2]+'"/></svg>'
+}
+function colors(name) {
+  return '--a:'+apps[name][0]+';--b:'+apps[name][1]
+}
+function icon(name) {
+  return '<span class="icon" style="'+colors(name)+'">'+glyph(name)+'</span>'
+}
+function opener() {
+  return [...$('groups').children].find(b => b.dataset.id === opened) || $('meter')
+}
+function position() {
+  if (!opened) return
+  const rect = opener().getBoundingClientRect()
+  const width = $('folder').offsetWidth
+  $('folder').style.left = Math.max(12,Math.min(innerWidth-width-12,rect.left+rect.width/2-width/2))+'px'
+}
+function render() {
+  $('groups').innerHTML = layout.map(([name,list]) =>
+    '<button class="group" draggable="true" data-id="'+name+'" aria-controls="folder" aria-expanded="'+(name===opened)+'"><span class="cluster">'+list.map(icon).join('')+'</span>'+name+'</button>').join('')
+  $('folder').hidden = !opened
+  if (opened) {
+    const list = layout.find(g => g[0] === opened)[1]
+    $('title').textContent = opened
+    $('count').textContent = list.length+' 个应用'
+    $('items').innerHTML = list.map(n => '<button class="tile" draggable="true" data-id="'+n+'">'+icon(n)+'<span>'+n+'</span></button>').join('')
+  } else $('items').replaceChildren()
+  $('running').innerHTML = running.map(n =>
+    '<button class="tile" aria-label="切换到 '+n+'" title="'+n+'" aria-pressed="'+(active===n)+'" data-id="'+n+'">'+icon(n)+'</button>').join('')
+  $('meter').textContent = '运行中 '+running.length
+  $('meter').setAttribute('aria-expanded',String(!$('status').hidden))
+  $('runningCount').textContent = running.length
+  $('groupCount').textContent = layout.length
+  $('storageStatus').textContent = stored
+  $('stage').inert = Boolean(opened || !$('status').hidden)
+  $('stage').hidden = !active
+  if (active) {
+    $('stage').innerHTML = '<div class="row">'+icon(active)+'<h2>'+active+'</h2><div class="spacer"></div><button id="hide">最小化</button><button id="quit">退出</button></div>'+
+      '<div class="preview" style="'+colors(active)+'">'+glyph(active)+'</div><small>模拟窗口 · 在下方切换应用，或从分组打开另一个应用。</small>'
+  }
+  position()
+}
+function dismiss(focus = true) {
+  if (!opened && $('status').hidden) return
+  const name = opened
+  opened = ''
+  $('status').hidden = true
+  render()
+  if (focus) (name ? [...$('groups').children].find(b => b.dataset.id === name) : $('meter')).focus()
+}
+function launch(name) {
+  if (!running.includes(name)) running.push(name)
+  active = name
+  opened = ''
+  $('status').hidden = true
+  render()
+  $('running').children[running.indexOf(name)].scrollIntoView({inline:'nearest'})
+  $('hide').focus({preventScroll:true})
+}
+$('groups').onclick = e => {
+  const b = e.target.closest('button')
+  if (!b) return
+  if (opened === b.dataset.id) return dismiss()
+  $('status').hidden = true
+  opened = b.dataset.id
+  render()
+  opener().scrollIntoView({inline:'nearest'})
+  $('items').firstElementChild.focus({preventScroll:true})
+}
+for (const id of ['items','running']) $(id).onclick = e => {
+  const b = e.target.closest('button')
+  if (b) launch(b.dataset.id)
+}
+$('stage').onclick = e => {
+  if (!['quit','hide'].includes(e.target.id)) return
+  const index = running.indexOf(active)
+  if (e.target.id === 'quit') running.splice(index,1)
+  active = ''
+  render()
+  const next = $('running').children[index] || $('running').lastElementChild || $('groups').firstElementChild
+  next.focus()
+}
+$('meter').onclick = () => {
+  opened = ''
+  $('status').hidden = !$('status').hidden
+  render()
+  if (!$('status').hidden) $('reset').focus({preventScroll:true})
+}
+$('theme').onclick = () => {
+  $('theme').textContent = document.body.classList.toggle('dark') ? '切换日景' : '切换夜景'
+}
+$('reset').onclick = () => {
+  layout = structuredClone(defaults)
+  save()
+  render()
+  if (stored === '已保存') notify('已恢复示例排序')
+}
+document.querySelector('.close').onclick = () => dismiss()
+document.addEventListener('click',e => {
+  if (!e.composedPath().some(el => ['shelf','status','meter','folder'].includes(el.id))) dismiss(false)
+})
+function move(nav,from,to) {
+  const list = nav === $('groups') ? layout : layout.find(g => g[0] === opened)[1]
+  if (to < 0 || to >= list.length || from === to) return
+  list.splice(to,0,list.splice(from,1)[0])
+  save()
+  render()
+  nav.children[to].focus()
+  notify((stored === '已保存' ? '顺序已保存' : '仅本次有效')+' · 第 '+(to+1)+' 位')
+}
+document.addEventListener('keydown',e => {
+  if (e.key === 'Escape') {
+    if (drag) endDrag()
+    else dismiss()
+    return
+  }
+  if (!['ArrowLeft','ArrowRight'].includes(e.key)) return
+  const nav = e.target.parentElement
+  if (!nav || nav.tagName !== 'NAV') return
+  e.preventDefault()
+  const from = [...nav.children].indexOf(e.target)
+  const to = from+(e.key==='ArrowLeft' ? -1 : 1)
+  if (e.shiftKey && nav !== $('running')) move(nav,from,to)
+  else nav.children[to]?.focus()
+})
+function endDrag() {
+  drag = null
+  document.querySelector('.drop')?.classList.remove('drop')
+}
+for (const nav of [$('groups'),$('items')]) {
+  nav.ondragstart = e => {
+    drag = {nav,from:[...nav.children].indexOf(e.target)}
+    e.dataTransfer.setData('text/plain',e.target.dataset.id)
+    e.dataTransfer.effectAllowed = 'move'
+  }
+  nav.ondragover = e => {
+    const b = e.target.closest('button')
+    if (drag?.nav !== nav || !b) return
+    e.preventDefault()
+    nav.querySelector('.drop')?.classList.remove('drop')
+    b.classList.add('drop')
+  }
+  nav.ondrop = e => {
+    const b = e.target.closest('button')
+    if (drag?.nav !== nav || !b) return
+    e.preventDefault()
+    move(nav,drag.from,[...nav.children].indexOf(b))
+    endDrag()
+  }
+  nav.ondragend = endDrag
+}
+window.onresize = position
+$('shelf').onscroll = position
+function updateClock() {
+  $('clock').textContent = new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
+}
+updateClock()
+setInterval(updateClock,30000)
+$('waves').innerHTML = Array.from({length:95},(_,i) => {
+  const x = 985 + Math.sin(i*139)*(.9*i+14)
+  return '<rect x="'+x+'" y="'+(574+i*1.8)+'" width="'+(5+i%19)+'" height="1.3" opacity="'+(.95-i/105)+'"/>'
+}).join('')
+render()
+</script>
+</html>

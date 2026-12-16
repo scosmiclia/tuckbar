@@ -1,24 +1,20 @@
 # Tuckbar
 
-A native macOS menu bar companion and an experimental design for a grouped app launcher.
+为 macOS 设计的分组启动器和菜单栏工具。左边按习惯排列应用，右边切换正在运行的任务。原生菜单和系统控制保留原位。
 
-## Try the prototype
+## 试用桌面原型
 
-With macOS 14 or later and Swift 6 installed, run `swift run Tuckbar`.
-Click the split rectangle in the menu bar and select a running app to bring it forward.
-Choose **Quit Tuckbar** to exit. The prototype leaves the system Dock and menu bar settings untouched.
+下载 [desktop.html](prototypes/desktop.html) 后用浏览器打开。无需安装或联网。所有应用和窗口都是虚构的，只有排序保存在浏览器本地。浏览器限制本地存储时，排序在当前页面有效。
 
-The app reads the list of running apps in memory. It has no third-party dependencies, network requests, telemetry, or persistent app history.
+1. 从「创作」打开 Prism，再从右侧切换到 Ink。再次打开 Prism，观察运行列表。
+2. 拖动分组或组内应用改变顺序。也可按 Tab 聚焦，使用 Shift + 左右方向键移动。按 Escape 收起面板。
+3. 在顶部点「运行中」查看摘要或恢复示例排序。切换日景和夜景检查可读性。
 
-## Design direction
+当前阶段验证交互。原型不会启动真实应用、采集系统数据或更改桌面设置。
 
-- **Launcher** — keep draggable groups on the left and running apps on the right. Let people order both groups and their contents directly.
-- **Menu bar** — keep native application menus, privacy indicators, and Control Center. Show details on demand in one compact panel.
-- **Workspaces** — offer keyboard shortcuts to open sets of apps without taking over window management.
-- **Appearance** — follow system colors, accessibility preferences, and display changes.
+## 项目文档
 
-These are planned features. The current build only switches between running apps.
-
-## Contributing
-
-Use synthetic examples and review [the publication checklist](CONTRIBUTING.md) before opening an issue or pull request.
+- [产品哲学](docs/PHILOSOPHY.md) 解释设计取舍和关键操作。
+- [架构](docs/architecture.md) 划分状态归属和未来原生实现的边界。
+- [开发指南](AGENTS.md) 和 [原型规范](prototypes/AGENTS.md) 定义开发与验收方式。
+- [公开发布检查](CONTRIBUTING.md) 适用于代码、文档、议题和附件。

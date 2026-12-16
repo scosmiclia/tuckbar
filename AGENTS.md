@@ -1,6 +1,23 @@
-# Repository guidance
+# Tuckbar 开发指南
 
-Keep the UI native and the default experience local. Add no analytics or background network access.
-Prefer public APIs. Keep permission requests optional and tied to explicit features.
+Tuckbar 让人用更少的动作启动、切换和整理应用，同时保留 macOS 的菜单与系统控制。当前阶段用交互式 HTML 验证体验。
 
-Before publishing, follow CONTRIBUTING.md. Never derive examples, test fixtures, logs, or screenshots from a developer's actual machine. Use synthetic data. Stage explicit paths only. Check all outgoing commits for private information and unwanted metadata.
+## 动手前
+
+1. 先读 [产品哲学](docs/PHILOSOPHY.md)，说清这次要让哪个动作更容易，什么现象能证明改善。
+2. 改状态、数据源或系统交互时读 [架构](docs/architecture.md)。改界面先读 [原型规范](prototypes/AGENTS.md)，打开现有 HTML 走一遍相关路径。
+3. 看当前差异，保护已有改动。只解决当前问题。没有实际用例时，不引入依赖、扩展点或新的状态层。
+
+## 开发与评审
+
+- 先在交互式 HTML 中验证体验。原生开发另行安排。不要同时维护第二套可交互原型。
+- 以用户能观察到的结果为验收依据。功能变更要走通正常操作和取消或失败路径。修复缺陷先复现，再验证同一路径。
+- 让数据更新和界面绘制分开。优先使用平台提供的控件和事件。删除失效分支，避免顺手重构无关模块。
+- 评审先看隐私泄漏、误操作、状态不一致、键盘不可达及常用路径退化。指出具体位置、触发动作、实际结果与期望。审美建议单列。
+- 改动影响产品决策或边界时，同步修改对应文档。重复出现的问题才沉淀为规则，过程记录留在议题中。
+
+## 交付
+
+逐项遵守 [公开发布检查](CONTRIBUTING.md)，包括提交身份和所有中间提交。禁止把真实环境、非公开项目或对话作为示例。无法确认可公开的材料不要提交。
+
+运行 `git diff --cached --check`，用浏览器实际操作受影响的 HTML。交付时说明入口、验证步骤、结果和未覆盖的环境。浏览器模拟不能证明 macOS 集成有效。
