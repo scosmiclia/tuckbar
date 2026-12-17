@@ -11,6 +11,8 @@
 | 菜单与浮层 | 当前展开的入口 | 同时只开一个，关闭时恢复焦点 |
 | 状态摘要 | 从会话和布局直接计算 | 不单独保存计数 |
 
+样式选择只存于当前页面。打开对比页时记录当前组合和明暗外观，试用时应用选择，取消时恢复。可选的本机图标脚本只给同一份 HTML 填入图标和显示名称，沿用原有应用 ID、排序与交互逻辑。浏览器不扫描本机应用。
+
 一次交互只更新一次事实来源，界面据此刷新。布局加载失败时使用示例并解释原因。不要把浏览器状态当成真实系统配置。
 
 ## 原生阶段的约束
@@ -26,3 +28,11 @@
 - [Omarchy](https://github.com/omacom/omarchy) 提供一致的主题和键盘入口。沿用统一的视觉变量和快捷操作，保留指针操作和系统快捷键。
 
 这些项目仅作设计参考。引入外部代码、图标或字体前单独核查来源和许可。
+
+## 控制面板的视觉参考
+
+对比页用示例数据重新绘制了十种面板，交互只覆盖 Tuckbar 的试用场景。项目名称用于注明设计参考，不代表已集成其代码或系统接口。
+
+- 布局与分组参考 [Thaw](https://github.com/thaw-app/Thaw)、[Frost](https://github.com/frostbar/frost)、[Dimble](https://github.com/fif7y/dimble) 和 [Cabinet](https://github.com/Q1ngSong/Cabinet)。
+- 顶栏和浮层参考 [StableBar](https://github.com/Seb-GRAF/StableBar)、[YBar](https://github.com/NineFiveB/YBar) 和 [DynamicBar](https://github.com/KAG1O/DynamicBar)。
+- 紧凑入口与列表参考 [CapyBar](https://github.com/stepn1k/CapyBar)、[Pelmet](https://github.com/ismatBabirli/pelmet) 和 [BarClearer](https://github.com/Longwind1984/BarClearer)。其中 BarClearer 根据宣传图和功能说明推演。
