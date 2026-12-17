@@ -1,489 +1,1425 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Tuckbar · 交互桌面</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<link rel="icon" href="data:,">
+<title>Tuckbar · 交互桌面原型</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;margin:0;padding:0}
 :root{
-  --ink:#18181c;--sub:#414149;--hover:#24243015;--focus:#0067eb;
-  --glass:#f7f8fcab;--edge:#fff9;--tray:#f7f8fc35;--base:#f4f4f8ea;
-  --round:23px;--size:clamp(48px,5.35vw,66px);--gap:clamp(5px,.74vw,11px);
-  --deep:#383448;--slate:#57637a;--iris:#74789b;--mist:#ccd9ef;
-  --pearl:#f4eee8;--sand:#d4b991;--umber:#4b3931;--bronze:#79543e;--amber:#c69756;
-  --shade:#241927;--shine:#fffffd;--rim:#fffaf3;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","PingFang SC","Hiragino Sans GB",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --ink:#14171f;
+  --ink-secondary:rgba(20,23,31,.68);
+  --ink-muted:rgba(20,23,31,.46);
+  --bar-ink:#14171f;
+  --bar-shadow:0 1px 2px rgba(255,255,255,.35);
+  --accent:#2563eb;
+  --lg-tint:.44;
+  --lg-blur:28px;
+  --lg-edge:rgba(15,23,38,.14);
+  --lg-sep:rgba(15,23,38,.09);
+  --rim-a:rgba(255,255,255,.94);
+  --rim-b:rgba(255,255,255,.24);
+  --rim-c:rgba(255,255,255,.76);
+  --rim-d:rgba(255,255,255,.20);
+  --win-main-bg:linear-gradient(175deg,rgba(255,255,255,.78),rgba(248,249,252,.68));
+  --win-side-bg:linear-gradient(165deg,rgba(255,255,255,.42),rgba(244,246,250,.22));
+  --row-hover:rgba(15,23,38,.055);
+  --row-sel:linear-gradient(165deg,rgba(255,255,255,.88),rgba(255,255,255,.58));
+  --dot-bg:rgba(20,23,31,.72);
+  --dot-active:#14171f;
+  --toast-bg:rgba(20,23,31,.88);
+  --toast-ink:#f8fafc;
+  color-scheme:light;
 }
-body.dark{
-  color-scheme:dark;--ink:#fff;--sub:#dedee5;--hover:#ffffff1f;--focus:#91ccff;
-  --glass:#24252db5;--edge:#ffffff45;--tray:#16172154;--base:#2b2a31eb;
-  --deep:#121321;--slate:#2e354e;--iris:#3c426a;--mist:#6c6994;
-  --pearl:#504b60;--sand:#2f2c39;--umber:#100e15;--bronze:#221d26;--amber:#35303e;
-  --shade:#06050e;--shine:#897cca;--rim:#b5acf9;
+body[data-mode="night"]{
+  --ink:#f1f3f7;
+  --ink-secondary:rgba(241,243,247,.70);
+  --ink-muted:rgba(241,243,247,.45);
+  --bar-ink:#eef1f6;
+  --bar-shadow:0 1px 4px rgba(0,0,0,.55);
+  --accent:#60a5fa;
+  --lg-edge:rgba(0,0,0,.68);
+  --lg-sep:rgba(255,255,255,.11);
+  --rim-a:rgba(255,255,255,.46);
+  --rim-b:rgba(255,255,255,.10);
+  --rim-c:rgba(255,255,255,.32);
+  --rim-d:rgba(255,255,255,.08);
+  --win-main-bg:linear-gradient(175deg,rgba(24,27,36,.80),rgba(17,19,26,.72));
+  --win-side-bg:linear-gradient(165deg,rgba(255,255,255,.08),rgba(255,255,255,.025));
+  --row-hover:rgba(255,255,255,.075);
+  --row-sel:linear-gradient(165deg,rgba(255,255,255,.20),rgba(255,255,255,.09));
+  --dot-bg:rgba(241,243,247,.68);
+  --dot-active:#ffffff;
+  --toast-bg:rgba(244,246,250,.92);
+  --toast-ink:#14171f;
+  color-scheme:dark;
 }
-body{isolation:isolate;margin:0;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);overflow:hidden;background:#272536;user-select:none}
-button{display:flex;align-items:center;justify-content:center;gap:6px;color:inherit;font:inherit;background:none;border:0;padding:0;cursor:pointer;border-radius:9px}
-button:hover,header button[aria-expanded=true]{background:var(--hover)}
-button:focus-visible{outline:3px solid var(--focus);outline-offset:-2px}
+html,body{height:100%}
+body{
+  font:14px/20px var(--font);
+  color:var(--ink);
+  overflow:hidden;
+  user-select:none;
+  -webkit-font-smoothing:antialiased;
+  background:#12151e;
+}
 [hidden]{display:none!important}
-svg{display:block;pointer-events:none}
-#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
-header,.row,#shelf,nav{display:flex;align-items:center}
-header{height:31px;padding:0 13px;color:#fff;text-shadow:0 1px 3px #0009;background:linear-gradient(#11101c73,#11101c4a);font-size:13px;font-weight:500}
-header strong{font-size:14px;margin:0 11px;letter-spacing:-.25px}
-header button{height:26px;padding:0 10px;border-radius:6px;text-shadow:inherit}
-header button:hover,header button[aria-expanded=true]{background:#ffffff38}
-header time{padding:0 6px;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:10px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wp{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:0}
+body[data-mode="day"] #wp-day,body[data-mode="night"] #wp-night{opacity:1}
+
+/* ==========================================================================
+   Achromatic macOS 27 Liquid Glass (.lg) — Neutral Optical Crystal Material
+   Zero neon tinting: pure silver-white meniscus highlights & Fresnel rim
+   ========================================================================== */
+.lg{
+  position:fixed;
+  isolation:isolate;
+  background:
+    linear-gradient(
+      160deg,
+      rgba(255,255,255,calc(var(--lg-tint) * 1.22)) 0%,
+      rgba(255,255,255,calc(var(--lg-tint) * .56)) 50%,
+      rgba(248,250,253,calc(var(--lg-tint) * .88)) 100%
+    );
+  backdrop-filter:blur(var(--lg-blur)) saturate(135%);
+  -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(135%);
+  box-shadow:
+    0 0 0 .5px var(--lg-edge),
+    inset 0 1.5px 1.2px rgba(255,255,255,.90),
+    inset 0 -1.5px 3px rgba(255,255,255,.46),
+    inset 0 10px 20px -10px rgba(255,255,255,.32),
+    0 22px 50px -12px rgba(12,18,30,.24),
+    0 4px 14px -2px rgba(12,18,30,.10);
+}
+body[data-mode="night"] .lg{
+  background:
+    linear-gradient(
+      160deg,
+      rgba(44,50,66,calc(var(--lg-tint) * 1.15)) 0%,
+      rgba(20,23,32,calc(var(--lg-tint) * .85)) 52%,
+      rgba(28,33,45,calc(var(--lg-tint) * 1.02)) 100%
+    );
+  backdrop-filter:blur(var(--lg-blur)) saturate(140%);
+  -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(140%);
+  box-shadow:
+    0 0 0 .5px var(--lg-edge),
+    inset 0 1.2px 1px rgba(255,255,255,.32),
+    inset 0 -1.2px 2.5px rgba(255,255,255,.12),
+    0 28px 64px -12px rgba(0,0,0,.66),
+    0 6px 20px -4px rgba(0,0,0,.42);
+}
+.lg::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.15px;
+  background:conic-gradient(
+    from var(--ang,135deg) at 50% 50%,
+    var(--rim-a) 0deg,
+    var(--rim-b) 88deg,
+    var(--rim-c) 180deg,
+    var(--rim-d) 272deg,
+    var(--rim-a) 360deg
+  );
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask-composite:exclude;
+  pointer-events:none;z-index:2;
+}
+.lg::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:radial-gradient(220px circle at var(--px,30%) var(--py,0%),rgba(255,255,255,.20),transparent 70%);
+  pointer-events:none;z-index:0;
+}
+body[data-mode="night"] .lg::after{
+  background:radial-gradient(220px circle at var(--px,30%) var(--py,0%),rgba(255,255,255,.09),transparent 70%);
+}
+
+/* macOS 27 Transparent Edgeless Menu Bar */
+header{
+  position:fixed;top:0;left:0;right:0;height:28px;z-index:30;
+  padding:0 14px;
+  display:flex;align-items:center;gap:12px;
+  font-size:13px;line-height:18px;font-weight:500;
+  color:var(--bar-ink);
+  text-shadow:var(--bar-shadow);
+}
+.brand{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.active-app{opacity:.78}
 .spacer{flex:1}
-small{color:var(--sub);font-size:12px}
-.glass{
-  position:fixed;background:linear-gradient(155deg,#fff2,transparent 55%),var(--glass);
-  -webkit-backdrop-filter:blur(28px) saturate(155%);backdrop-filter:blur(28px) saturate(155%);
-  border:1px solid var(--edge);border-radius:var(--round);
-  box-shadow:inset 0 1px 1px #ffffff42,inset 0 -1px 2px #ffffff30,0 0 0 .5px #13132635,0 12px 32px #120e2029,0 2px 8px #110a191c
+.bar-btn{
+  height:22px;padding:0 8px;border-radius:999px;
+  font-size:12px;line-height:16px;font-weight:500;color:var(--bar-ink);
+  text-shadow:var(--bar-shadow);
+  font-variant-numeric:tabular-nums;
+  transition:background .14s ease;
 }
-#shelf{bottom:7px;left:50%;transform:translateX(-50%);max-width:calc(100% - 14px);gap:var(--gap);padding:6px 8px 8px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(165deg,#ffffff44,transparent 58%),var(--tray);border-radius:calc(var(--size)*.45)}
-nav{gap:var(--gap)}
-#running{border-left:1px solid #18162445;padding-left:var(--gap)}
-.dark #running{border-color:var(--edge)}
-#running:empty{display:none}
-.tile,.group{position:relative;flex-direction:column;gap:6px;font-size:12px}
-#shelf button{width:var(--size);height:var(--size);background:none;border-radius:26%;flex:none}
-.icon,.bundle{position:relative;display:grid;place-items:center;width:92%;aspect-ratio:1;pointer-events:none;transition:transform .18s ease}
+.bar-btn:hover,.bar-btn[aria-expanded="true"]{
+  background:var(--row-hover);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+header time{font-size:12px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ==========================================================================
+   macOS 27 Layered Liquid Glass Icons:
+   Balanced rhythm of Frosted Porcelain, Space Graphite & Muted System Tints
+   ========================================================================== */
 .icon{
-  color:white;isolation:isolate;border-radius:23%;overflow:hidden;
-  background:radial-gradient(ellipse at 55% 108%,#ffffff36,transparent 60%),linear-gradient(172deg,var(--a),var(--b) 90%);
-  box-shadow:0 1px 2px #0002,0 3px 5px #130d2524,inset 0 1px 1px #fffc,inset 0 -2px 2px #10051d33,inset 0 0 0 1px #fff4
+  position:relative;display:block;width:100%;aspect-ratio:1;
+  border-radius:22.5%;overflow:hidden;isolation:isolate;
+  background:
+    radial-gradient(75% 50% at 34% 10%,rgba(255,255,255,.32),transparent 58%),
+    linear-gradient(170deg,var(--a),var(--b));
+  box-shadow:
+    0 0 0 .5px rgba(12,18,30,.18),
+    inset 0 1.4px 1px rgba(255,255,255,.72),
+    inset 0 -1.5px 2px rgba(0,0,0,.16),
+    0 5px 12px -3px rgba(12,18,30,.24);
+  pointer-events:none;
 }
-.icon:after{content:"";position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(155deg,#fff4,transparent 32%,transparent 78%,#fff1);box-shadow:inset 1px 0 1px #fff4;pointer-events:none}
-.icon svg{width:68%;height:68%;filter:drop-shadow(0 1px 1px #15264134)}
-.icon.art svg{width:100%;height:100%;filter:none}
-.bundle{width:100%;filter:drop-shadow(0 2px 2px #2011203d)}
-.bundle svg{width:100%;height:100%}
-#shelf button:hover>:first-child,#shelf button[aria-expanded=true] .bundle{transform:translateY(-3px)}
-button:active>:first-child{filter:brightness(.8)}
-#running .tile:after{content:"";position:absolute;bottom:-5px;height:4px;width:4px;border-radius:4px;background:var(--ink)}
-#running .tile[aria-pressed=true]:after{width:12px}
-.drop{outline:2px solid var(--focus);outline-offset:-1px}
-#folder{bottom:calc(var(--size) + 36px);width:min(352px,calc(100vw - 24px));padding:13px 12px 11px;max-height:calc(100dvh - var(--size) - 79px);overflow:auto;transform-origin:50% bottom}
-.row{gap:10px}
-h2{font-size:14px;font-weight:600;margin:0}
-#folder .row{justify-content:center;position:relative;height:24px}
-#items{display:flex;justify-content:center;gap:2px;margin:6px 0 0}
-#items button{padding:6px 0;flex:1;max-width:82px;min-width:0;border-radius:15px;font-size:13px}
-#items .icon{width:min(60px,90%)}
-.close{position:absolute;right:1px;border-radius:50%;width:22px;height:22px;background:var(--hover);font-size:17px;line-height:1;color:var(--sub)}
-#status,#help{top:36px;right:10px;padding:12px;width:min(290px,calc(100vw - 20px));border-radius:18px;background-color:var(--base)}
-#help{right:auto;left:10px}
-aside h2,aside small{display:block;padding:4px 6px}
-.line{display:flex;justify-content:space-between;align-items:center;padding:9px 6px;gap:8px;font-size:13px}
-.line b{font-weight:500;color:var(--sub)}
-#status button{width:100%;padding:8px;margin-top:6px;background:var(--hover)}
-#stage{width:min(480px,calc(100% - 28px));left:50%;top:45%;transform:translate(-50%,-50%);padding:0 6px 6px;max-height:calc(100dvh - 145px);overflow:auto;background-color:var(--base);border-radius:20px}
-#stage .row{height:42px;padding:0 9px;gap:8px}
-#stage h2{position:absolute;left:50%;transform:translateX(-50%);font-size:13px}
-#stage button{width:14px;height:14px;border:1px solid #26080026;background:#ff615a;border-radius:50%;font-size:11px;color:transparent}
-#stage #hide{background:#ffbf2f}
-#stage #zoom{background:#2ac940}
-#stage .row:hover button,#stage button:focus-visible{color:#0009}
-#stage.large{width:calc(100% - 44px)}
-#stage .preview{border-radius:15px;height:clamp(90px,28vh,270px);display:grid;place-items:center;background:radial-gradient(ellipse at top,var(--a),var(--b))}
-#stage.large .preview{height:calc(100dvh - 209px)}
-.preview .icon{width:80px;box-shadow:0 12px 24px #1e112844,inset 0 1px 2px #fffa}
-#notice,#hint{position:fixed;pointer-events:none;z-index:3;padding:6px 12px;font-size:13px;border-radius:12px;box-shadow:0 2px 9px #120c2824;background:var(--base)}
-#notice{top:42px;left:50%;transform:translateX(-50%);text-align:center;max-width:95vw}
+.icon::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(150deg,rgba(255,255,255,.28) 0%,transparent 40%,transparent 72%,rgba(255,255,255,.14) 100%);
+  pointer-events:none;
+}
+.icon svg{width:100%;height:100%;display:block}
+.icon .fg1{fill:var(--fg1,#ffffff)}
+.icon .fg2{fill:var(--fg2,rgba(255,255,255,.42))}
+.icon .fg3{fill:var(--fg3,rgba(15,23,38,.28))}
+.icon .st1{stroke:var(--fg1,#ffffff)}
+.icon .st2{stroke:var(--fg2,rgba(255,255,255,.45))}
+
+/* Clear Crystal Icon Appearance (Achromatic Waterdrop Relief Tiles) */
+body[data-icons="clear"] .icon{
+  --fg1:rgba(255,255,255,.94)!important;
+  --fg2:rgba(255,255,255,.46)!important;
+  --fg3:rgba(20,30,48,.22)!important;
+  background:
+    linear-gradient(155deg,rgba(255,255,255,.54) 0%,rgba(255,255,255,.20) 52%,rgba(255,255,255,.36) 100%)!important;
+  backdrop-filter:blur(14px) saturate(135%);
+  -webkit-backdrop-filter:blur(14px) saturate(135%);
+  box-shadow:
+    0 0 0 .5px rgba(15,23,38,.16),
+    inset 0 1.5px 1px rgba(255,255,255,.94),
+    inset 0 -1.4px 2px rgba(255,255,255,.48),
+    0 5px 12px -3px rgba(12,18,30,.18)!important;
+}
+body[data-mode="day"][data-icons="clear"] .icon{
+  --fg1:rgba(24,32,48,.82)!important;
+  --fg2:rgba(24,32,48,.30)!important;
+  --fg3:rgba(255,255,255,.65)!important;
+}
+body[data-mode="night"][data-icons="clear"] .icon{
+  background:
+    linear-gradient(155deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.06) 52%,rgba(255,255,255,.13) 100%)!important;
+  box-shadow:
+    0 0 0 .5px rgba(0,0,0,.55),
+    inset 0 1.3px 1px rgba(255,255,255,.46),
+    inset 0 -1.2px 2px rgba(255,255,255,.16),
+    0 6px 14px -3px rgba(0,0,0,.45)!important;
+}
+
+/* macOS 27 Liquid Glass Window (#stage) */
+#stage{
+  top:42px;left:50%;transform:translateX(-50%);z-index:10;
+  width:min(720px,calc(100vw - 24px));
+  max-height:calc(100dvh - 130px);
+  border-radius:20px;overflow:hidden;
+  display:grid;grid-template-columns:190px 1fr;
+  transition:width .18s cubic-bezier(.2,.8,.2,1);
+}
+#stage.large{width:min(980px,calc(100vw - 24px))}
+.win-side{
+  position:relative;z-index:1;
+  background:var(--win-side-bg);
+  border-right:1px solid var(--lg-sep);
+  padding:14px 10px;
+  display:flex;flex-direction:column;gap:14px;
+}
+.lights{
+  align-self:flex-start;
+  display:inline-flex;align-items:center;gap:7px;
+  padding:5px 8px;border-radius:999px;
+  background:rgba(255,255,255,.32);
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.72),0 0 0 .5px rgba(0,0,0,.07);
+}
+body[data-mode="night"] .lights{
+  background:rgba(255,255,255,.07);
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.20),0 0 0 .5px rgba(0,0,0,.4);
+}
+.tl{
+  width:12px;height:12px;border-radius:50%;padding:0;
+  font:600 9px/1 var(--mono);color:transparent;
+  box-shadow:inset 0 .6px .5px rgba(255,255,255,.45),0 0 0 .5px rgba(0,0,0,.16);
+}
+#quit{background:#ff5f57}
+#hide{background:#febc2e}
+#zoom{background:#28c840}
+.lights:hover .tl,.tl:focus-visible{color:rgba(0,0,0,.72)}
+.side-list{display:flex;flex-direction:column;gap:3px;scrollbar-width:none}
+.side-list::-webkit-scrollbar{display:none}
+.side-row{
+  width:100%;justify-content:flex-start;text-align:left;
+  height:32px;padding:0 11px;border-radius:9px;
+  font-size:13px;line-height:18px;font-weight:500;color:var(--ink-secondary);
+  transition:background .14s ease,box-shadow .14s ease;
+}
+.side-row:hover{background:var(--row-hover);color:var(--ink)}
+.side-row[aria-selected="true"]{
+  background:var(--row-sel);color:var(--ink);font-weight:600;
+  box-shadow:
+    0 0 0 .5px rgba(15,23,38,.07),
+    inset 0 1px .6px rgba(255,255,255,.88),
+    0 2px 8px -2px rgba(12,18,30,.10);
+}
+body[data-mode="night"] .side-row[aria-selected="true"]{
+  box-shadow:0 0 0 .5px rgba(0,0,0,.45),inset 0 1px .6px rgba(255,255,255,.28),0 3px 10px rgba(0,0,0,.32);
+}
+.win-main{
+  position:relative;z-index:1;
+  background:var(--win-main-bg);
+  display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:auto;
+}
+.win-head{
+  height:44px;padding:0 24px;
+  display:flex;align-items:center;
+  border-bottom:1px solid var(--lg-sep);
+}
+.win-file{font-size:13px;line-height:18px;font-weight:600}
+.win-body{padding:24px 28px}
+.win-body h2{font-size:18px;line-height:28px;font-weight:600;letter-spacing:-.01em;margin-bottom:10px}
+.win-body p{font-size:14px;line-height:22px;color:var(--ink-secondary)}
+.term{
+  margin-top:4px;padding:14px 16px;border-radius:11px;
+  background:rgba(15,18,26,.88);color:#e2e8f0;
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.12),0 0 0 .5px rgba(0,0,0,.35);
+  font:12px/18px var(--mono);white-space:pre-wrap;
+}
+.term-cmd{color:#cbd5e1;margin-bottom:6px}
+.term-ok{color:#6ee7b7}
+.wave{margin-top:16px;height:40px;display:flex;align-items:center;gap:4px}
+.wave i{
+  flex:1;display:block;border-radius:99px;
+  background:var(--ink-secondary);opacity:.48;
+}
+.win-note{padding:0 28px 16px;font-size:12px;line-height:16px;color:var(--ink-muted)}
+
+/* Group Popover (#folder) */
+#folder{
+  z-index:25;padding:12px 13px 11px;border-radius:20px;
+  max-height:calc(100dvh - 124px);overflow:auto;
+}
+.folder-title{
+  position:relative;z-index:1;
+  text-align:center;font-size:12px;line-height:16px;font-weight:600;
+  color:var(--ink-secondary);margin-bottom:8px;
+}
+#items{position:relative;z-index:1;display:grid;gap:5px}
+.app-tile{
+  flex-direction:column;gap:6px;padding:8px 4px 6px;
+  border-radius:13px;font-size:12px;line-height:16px;font-weight:500;
+  transition:background .14s ease,transform .14s ease;
+}
+.app-tile:hover{background:var(--row-hover)}
+.app-tile:active{transform:scale(.95)}
+.tile-ico{width:48px;height:48px}
+.tile-name{
+  display:inline-flex;align-items:center;gap:4px;
+  max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.run-pip{width:4.5px;height:4.5px;border-radius:50%;background:var(--accent);flex:none}
+
+/* Single-Layer Hairline Control Center Popover (#status) */
+#status{
+  top:34px;right:12px;z-index:26;
+  width:min(284px,calc(100vw - 24px));
+  padding:12px 14px;border-radius:18px;
+}
+.cc-group,.cc-foot{position:relative;z-index:1}
+.cc-group{display:flex;flex-direction:column}
+.cc-row{
+  display:flex;justify-content:space-between;align-items:center;
+  min-height:34px;gap:8px;font-size:13px;line-height:18px;
+  border-bottom:1px solid var(--lg-sep);
+}
+.cc-row:last-child{border-bottom:0}
+.cc-row span{color:var(--ink-secondary)}
+.cc-row b{font-weight:600;font-variant-numeric:tabular-nums}
+.seg{
+  display:inline-flex;padding:2px;border-radius:999px;
+  background:rgba(15,23,38,.07);gap:2px;
+}
+body[data-mode="night"] .seg{background:rgba(0,0,0,.32)}
+.seg button{
+  height:23px;padding:0 9px;border-radius:999px;
+  font-size:12px;line-height:16px;font-weight:500;color:var(--ink-secondary);
+}
+.seg button[aria-pressed="true"]{
+  background:var(--row-sel);color:var(--ink);font-weight:600;
+  box-shadow:inset 0 1px .5px rgba(255,255,255,.85),0 1px 2px rgba(0,0,0,.10);
+}
+.cc-range{width:108px;accent-color:var(--accent);cursor:pointer}
+.cc-foot{
+  margin-top:8px;padding-top:8px;border-top:1px solid var(--lg-sep);
+  display:flex;justify-content:space-between;align-items:center;
+}
+.cc-foot small{font-size:11px;line-height:15px;color:var(--ink-muted)}
+.text-btn{
+  height:24px;padding:0 9px;border-radius:999px;
+  font-size:12px;line-height:16px;font-weight:600;color:var(--accent);
+}
+.text-btn:hover{background:var(--row-hover)}
+
+#tip{
+  transform:translateX(-50%);z-index:28;
+  padding:4px 11px;border-radius:999px;
+  font-size:12px;line-height:16px;font-weight:600;
+  white-space:nowrap;pointer-events:none;
+}
+#notice{
+  position:fixed;top:36px;left:50%;transform:translateX(-50%);z-index:35;
+  padding:6px 14px;border-radius:999px;
+  background:var(--toast-bg);color:var(--toast-ink);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  font-size:12px;line-height:16px;font-weight:500;
+  box-shadow:0 10px 28px rgba(0,0,0,.22);
+  max-width:calc(100vw - 24px);text-align:center;pointer-events:none;
+}
 #notice:empty{display:none}
-#hint{transform:translateX(-50%);white-space:nowrap}
-@media(max-width:600px){
-  header{padding:0 8px}header strong{margin:0 5px}header button{padding:0 6px}
-  #shelf{--size:clamp(34px,10vw,48px);--gap:4px;padding:5px 5px 8px}
-  #folder{bottom:calc(10vw + 34px)}
-  #folder{max-height:calc(100dvh - 10vw - 75px)}
-  #items button{font-size:12px}
+.drop{outline:2px solid var(--accent)!important;outline-offset:2px}
+.dragging{opacity:.45}
+
+/* ==========================================================================
+   Bottom Tuckbar (#shelf) — Supports Stacks (a), Folders (b), and Pills (c)
+   ========================================================================== */
+body:not([data-variant="c"]) #shelf{
+  bottom:12px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;align-items:center;gap:9px;
+  padding:9px 12px;
+  max-width:calc(100vw - 16px);
+  overflow-x:auto;scrollbar-width:none;
+  border-radius:23px;
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(prefers-reduced-transparency:reduce){.glass,#shelf{background:var(--base);backdrop-filter:none}}
+body:not([data-variant="c"]) #shelf::-webkit-scrollbar{display:none}
+body:not([data-variant="c"]) #groups,
+body:not([data-variant="c"]) #running{display:flex;align-items:center;gap:9px;flex:none}
+body:not([data-variant="c"]) #running{padding-left:10px;margin-left:1px;border-left:1px solid var(--lg-sep)}
+body:not([data-variant="c"]) #running:empty{display:none;padding:0;margin:0;border:0}
+body:not([data-variant="c"]) #groups::before,
+body:not([data-variant="c"]) #groups::after,
+body:not([data-variant="c"]) #running::before,
+body:not([data-variant="c"]) #running::after{display:none!important}
+body:not([data-variant="c"]) #groups,
+body:not([data-variant="c"]) #running{position:static;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+
+body[data-variant="c"] #shelf{
+  position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;align-items:center;gap:10px;
+  max-width:calc(100vw - 16px);
+  overflow-x:auto;scrollbar-width:none;
+  padding:4px 4px 10px;
+  background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+body[data-variant="c"] #shelf::before,
+body[data-variant="c"] #shelf::after{display:none!important}
+body[data-variant="c"] #shelf::-webkit-scrollbar{display:none}
+body[data-variant="c"] #groups{position:relative;height:52px;padding:5px;gap:3px;border-radius:999px;display:flex;align-items:center;flex:none}
+body[data-variant="c"] #running{position:relative;height:52px;padding:5px 8px;gap:7px;border-radius:22px;display:flex;align-items:center;flex:none}
+body[data-variant="c"] #running:empty{display:none}
+
+.dock-btn{
+  position:relative;width:50px;height:50px;flex:none;border-radius:14px;z-index:1;
+  transition:transform .16s cubic-bezier(.2,.9,.2,1);
+}
+.dock-btn:hover,.dock-btn[aria-expanded="true"]{transform:translateY(-3.5px) scale(1.03)}
+.dock-btn:active{transform:scale(.96)}
+body[data-variant="c"] .dock-btn{width:42px;height:42px;border-radius:11px}
+.icon-wrap{width:48px;height:48px;pointer-events:none}
+body[data-variant="c"] .icon-wrap{width:40px;height:40px}
+
+.stack-box{
+  position:relative;width:48px;height:48px;border-radius:22.5%;padding:5px;
+  display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3.5px;
+  background:linear-gradient(155deg,rgba(255,255,255,.52),rgba(255,255,255,.18));
+  box-shadow:
+    0 0 0 .5px var(--lg-edge),
+    inset 0 1.4px 1px rgba(255,255,255,.90),
+    inset 0 -1.2px 2px rgba(255,255,255,.42),
+    0 5px 12px -3px rgba(12,18,30,.20);
+  pointer-events:none;
+}
+body[data-mode="night"] .stack-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+  box-shadow:0 0 0 .5px rgba(0,0,0,.6),inset 0 1.2px 1px rgba(255,255,255,.36),0 6px 14px -4px rgba(0,0,0,.48);
+}
+.dock-btn[aria-expanded="true"] .stack-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.78),rgba(255,255,255,.38));
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.95),inset 0 1.5px 1.5px #fff,0 8px 18px -4px rgba(12,18,30,.28);
+}
+body[data-mode="night"] .dock-btn[aria-expanded="true"] .stack-box{
+  background:linear-gradient(155deg,rgba(255,255,255,.28),rgba(255,255,255,.11));
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.65),inset 0 1.2px 1px rgba(255,255,255,.48),0 8px 18px -4px rgba(0,0,0,.62);
+}
+.mini-ico{width:100%;height:100%;border-radius:24%;overflow:hidden;display:block}
+.mini-ico .icon{box-shadow:inset 0 .6px .5px rgba(255,255,255,.6)}
+.mini-slot{width:100%;height:100%;border-radius:24%;background:rgba(15,23,38,.06);display:block}
+body[data-mode="night"] .mini-slot{background:rgba(255,255,255,.06)}
+
+.folder-ico{width:48px;height:48px;pointer-events:none;display:block;filter:drop-shadow(0 5px 10px rgba(12,18,30,.20))}
+
+.seg-btn{
+  position:relative;z-index:1;height:42px;padding:0 14px;border-radius:999px;
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:13px;font-weight:500;color:var(--ink);flex:none;
+  transition:background .15s ease,box-shadow .15s ease;
+}
+.seg-btn:hover{background:var(--row-hover)}
+.seg-btn[aria-expanded="true"]{
+  background:var(--row-sel);font-weight:600;
+  box-shadow:
+    0 0 0 .5px rgba(15,23,38,.09),
+    inset 0 1.4px 1px rgba(255,255,255,.92),
+    0 4px 12px -3px rgba(12,18,30,.16);
+}
+body[data-mode="night"] .seg-btn[aria-expanded="true"]{
+  box-shadow:0 0 0 .5px rgba(0,0,0,.5),inset 0 1.2px 1px rgba(255,255,255,.42),0 5px 14px -3px rgba(0,0,0,.45);
+}
+.seg-btn svg{width:15px;height:15px;opacity:.82}
+.seg-dot{width:4.5px;height:4.5px;border-radius:50%;background:var(--accent)}
+
+.dot{
+  position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);
+  width:4px;height:4px;border-radius:99px;
+  background:var(--dot-bg);
+  transition:width .16s ease,background .16s ease;
+}
+body[data-variant="c"] .dot{bottom:-4.5px}
+.dock-btn[aria-pressed="true"] .dot{width:11px;background:var(--dot-active)}
+
+@media (max-width:640px){
+  header{padding:0 10px;gap:8px}
+  .active-app{display:none}
+  #stage{grid-template-columns:1fr;top:36px;max-height:calc(100dvh - 118px)}
+  .win-side{padding:10px 12px;border-right:0;border-bottom:1px solid var(--lg-sep);flex-direction:row;align-items:center;gap:10px}
+  .side-list{flex-direction:row;flex:1;overflow-x:auto}
+  .side-row{width:auto;white-space:nowrap;height:28px;padding:0 10px}
+  .win-body{padding:18px 20px}
+  .win-note{padding:0 20px 14px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important}
+}
+@media (prefers-reduced-transparency:reduce){
+  .lg{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;--lg-tint:.92!important}
+}
+body.switching *,body.switching *::after{transition:none!important}
 </style>
-<svg id="sky" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-<defs>
-  <linearGradient id="base" x1="0" y1=".9" x2="1" y2=".25">
-    <stop stop-color="var(--deep)"/><stop offset=".65" stop-color="var(--slate)"/><stop offset="1" stop-color="var(--pearl)"/>
-  </linearGradient>
-  <linearGradient id="cool" x1=".2" y1=".45" x2=".86" y2=".9">
-    <stop stop-color="var(--umber)"/><stop offset=".45" stop-color="var(--deep)"/><stop offset=".76" stop-color="var(--iris)"/><stop offset="1" stop-color="var(--mist)"/>
-  </linearGradient>
-  <linearGradient id="silk" x1=".08" y1=".2" x2=".68" y2=".84">
-    <stop stop-color="var(--umber)"/><stop offset=".5" stop-color="var(--sand)"/><stop offset=".8" stop-color="var(--pearl)"/><stop offset="1" stop-color="var(--mist)"/>
-  </linearGradient>
-  <linearGradient id="gold" x1=".32" y1="0" x2=".64" y2=".78">
-    <stop stop-color="var(--umber)"/><stop offset=".48" stop-color="var(--bronze)"/><stop offset=".78" stop-color="var(--sand)"/><stop offset="1" stop-color="var(--pearl)"/>
-  </linearGradient>
-  <radialGradient id="silhouette" cx=".04" cy=".22" r=".85">
-    <stop stop-color="var(--bronze)"/><stop offset=".54" stop-color="var(--amber)"/><stop offset="1" stop-color="var(--sand)"/>
-  </radialGradient>
-  <filter id="haze" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="49"/></filter>
-  <filter id="soft" x="-35%" y="-35%" width="170%" height="170%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="19"/></filter>
-  <path id="ridge1" d="M-200 -200H1750C1672 380 881 397 1014 1220H-200Z"/>
-  <path id="ridge2" d="M-200 -200H1670C1690 463 381 312 420 1220H-200Z"/>
-  <path id="ridge3" d="M-200 -200H1170C1518 548 107 289 4 1220H-200Z"/>
-  <path id="ridge4" d="M-200 -200H571C911 433 -40 480 -63 1220H-200Z"/>
-</defs>
-<rect width="1600" height="1000" fill="url(#base)"/>
-<g>
-  <use href="#ridge1" transform="translate(80 38)" fill="var(--shade)" opacity=".84" filter="url(#haze)"/>
-  <use href="#ridge1" transform="translate(12 13)" fill="var(--shade)" opacity=".53" filter="url(#soft)"/>
-  <use href="#ridge1" fill="url(#cool)"/>
-  <use href="#ridge1" fill="none" stroke="var(--shine)" stroke-width="104" filter="url(#haze)" opacity=".38"/>
-  <use href="#ridge1" fill="none" stroke="var(--rim)" stroke-width="2.2" opacity=".87"/>
-</g>
-<g>
-  <use href="#ridge2" transform="translate(80 38)" fill="var(--shade)" opacity=".84" filter="url(#haze)"/>
-  <use href="#ridge2" transform="translate(12 13)" fill="var(--shade)" opacity=".53" filter="url(#soft)"/>
-  <use href="#ridge2" fill="url(#silk)"/>
-  <use href="#ridge2" fill="none" stroke="var(--shine)" stroke-width="104" filter="url(#haze)" opacity=".38"/>
-  <use href="#ridge2" fill="none" stroke="var(--rim)" stroke-width="2.2" opacity=".87"/>
-</g>
-<g>
-  <use href="#ridge3" transform="translate(80 38)" fill="var(--shade)" opacity=".84" filter="url(#haze)"/>
-  <use href="#ridge3" transform="translate(12 13)" fill="var(--shade)" opacity=".53" filter="url(#soft)"/>
-  <use href="#ridge3" fill="url(#gold)"/>
-  <use href="#ridge3" fill="none" stroke="var(--shine)" stroke-width="104" filter="url(#haze)" opacity=".38"/>
-  <use href="#ridge3" fill="none" stroke="var(--rim)" stroke-width="2.2" opacity=".87"/>
-</g>
-<g>
-  <use href="#ridge4" transform="translate(80 38)" fill="var(--shade)" opacity=".84" filter="url(#haze)"/>
-  <use href="#ridge4" transform="translate(12 13)" fill="var(--shade)" opacity=".53" filter="url(#soft)"/>
-  <use href="#ridge4" fill="url(#silhouette)"/>
-  <use href="#ridge4" fill="none" stroke="var(--shine)" stroke-width="104" filter="url(#haze)" opacity=".38"/>
-  <use href="#ridge4" fill="none" stroke="var(--rim)" stroke-width="2.2" opacity=".87"/>
-</g>
+</head>
+<body data-variant="a" data-mode="day" data-icons="jewel">
+
+<!-- Architectural Silver Mist & Warm Stone Day Backdrop (Low-chroma Apple Studio palette) -->
+<svg id="wp-day" class="wp" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="d-base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9aa8ba"/>
+      <stop offset=".48" stop-color="#bcc7d4"/>
+      <stop offset="1" stop-color="#dad6cf"/>
+    </linearGradient>
+    <filter id="d-blur" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="68"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#d-base)"/>
+  <g filter="url(#d-blur)">
+    <ellipse cx="1180" cy="210" rx="520" ry="320" fill="#f5f1eb" opacity=".82"/>
+    <ellipse cx="380" cy="240" rx="460" ry="280" fill="#dce3ec" opacity=".72"/>
+    <ellipse cx="340" cy="820" rx="580" ry="320" fill="#6b7c93" opacity=".62"/>
+    <ellipse cx="1160" cy="840" rx="560" ry="300" fill="#7c8a9e" opacity=".54"/>
+    <path d="M-100 660C340 480 780 780 1240 560L1720 640V1080H-100Z" fill="#5a6b82" opacity=".38"/>
+  </g>
 </svg>
+
+<!-- Space Black & Midnight Graphite Night Backdrop (Zero neon magenta/cyan) -->
+<svg id="wp-night" class="wp" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="n-base" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090b10"/>
+      <stop offset=".52" stop-color="#111620"/>
+      <stop offset="1" stop-color="#161b26"/>
+    </linearGradient>
+    <filter id="n-blur" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="72"/>
+    </filter>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#n-base)"/>
+  <g filter="url(#n-blur)">
+    <ellipse cx="1140" cy="240" rx="480" ry="300" fill="#232f45" opacity=".52"/>
+    <ellipse cx="380" cy="780" rx="540" ry="320" fill="#1b2638" opacity=".55"/>
+    <ellipse cx="860" cy="540" rx="420" ry="240" fill="#1e2433" opacity=".42"/>
+  </g>
+</svg>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="ig-drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#060b14" flood-opacity=".18"/>
+    </filter>
+  </defs>
+</svg>
+
 <header>
-  <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="1" y="3" width="22" height="6" rx="3"/><rect x="5" y="11" width="6" height="11" rx="3"/><rect x="13" y="11" width="6" height="7" rx="3"/></svg>
-  <strong>Tuckbar</strong>
-  <button id="menu" aria-controls="help" aria-expanded="false">帮助</button>
+  <span class="brand">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <rect x="1.5" y="2" width="13" height="3" rx="1"/>
+      <rect x="2" y="6.8" width="5.2" height="7.2" rx="1.2"/>
+      <rect x="8.8" y="6.8" width="4.8" height="4.8" rx="1.2" opacity=".72"/>
+    </svg>
+    <span>Tuckbar</span>
+  </span>
+  <span id="activeMenu" class="active-app"></span>
   <div class="spacer"></div>
-  <button id="theme" title="切换夜景" aria-label="切换夜景">
-    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path d="M17.9 12A8.5 8.5 0 1 1 8 2a7.4 7.4 0 0 0 9.9 10Z"/></svg>
-  </button>
-  <button id="meter" aria-controls="status" aria-expanded="false" title="桌面概览">
-    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="5" rx="2.5"/><rect x="2" y="12" width="16" height="5" rx="2.5"/><circle cx="6" cy="5.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="14.5" r="1.2" fill="currentColor" stroke="none"/></svg>
-    <span id="total"></span>
-  </button>
+  <button type="button" id="meter" class="bar-btn" aria-controls="status" aria-expanded="false" title="桌面控制与概览"></button>
   <time id="clock"></time>
 </header>
-<main id="stage" class="glass" hidden></main>
-<div id="notice" role="status"></div>
-<div id="hint" hidden></div>
-<aside id="help" class="glass" hidden>
-  <h2>Tuckbar 交互原型</h2>
-  <small>离线模拟，不会改动你的 Mac。</small>
-  <div class="line">启动或切换<b>点按图标</b></div>
-  <div class="line">调整分组与应用顺序<b>拖动图标</b></div>
-  <div class="line">键盘排序<b>Shift + ← / →</b></div>
-  <div class="line">收起面板<b>Esc</b></div>
-</aside>
-<aside id="folder" class="glass" aria-labelledby="title" hidden>
-  <div class="row"><h2 id="title"></h2><button class="close" aria-label="收起分组">×</button></div>
+
+<main id="stage" class="lg" aria-label="应用窗口" hidden></main>
+<div id="tip" class="lg" hidden></div>
+<div id="notice" role="status" aria-live="polite"></div>
+
+<aside id="folder" class="lg" aria-labelledby="title" hidden>
+  <div id="title" class="folder-title"></div>
   <nav id="items" aria-label="组内应用"></nav>
 </aside>
-<aside id="status" class="glass" hidden>
- <h2>桌面概览</h2><small>本地演示 · 不读取系统数据</small>
- <div class="line">运行中的应用<b id="runningCount"></b></div>
- <div class="line">应用分组<b id="groupCount"></b></div>
- <div class="line">排列偏好<b id="storageStatus"></b></div>
- <button id="reset">恢复示例排序</button>
+
+<aside id="status" class="lg" aria-label="桌面控制与概览" hidden>
+  <div class="cc-group">
+    <div class="cc-row">
+      <span>外观</span>
+      <div class="seg" role="group" aria-label="明暗外观">
+        <button type="button" id="modeDay" aria-pressed="true">浅色</button>
+        <button type="button" id="modeNight" aria-pressed="false">深色</button>
+      </div>
+    </div>
+    <div class="cc-row">
+      <span>分组样式</span>
+      <div class="seg" role="group" aria-label="底部分组样式">
+        <button type="button" data-v="a" aria-pressed="true">应用栈</button>
+        <button type="button" data-v="b" aria-pressed="false">文件夹</button>
+        <button type="button" data-v="c" aria-pressed="false">胶囊</button>
+      </div>
+    </div>
+    <div class="cc-row">
+      <span>图标材质</span>
+      <div class="seg" role="group" aria-label="图标材质">
+        <button type="button" id="icoJewel" aria-pressed="true">经典</button>
+        <button type="button" id="icoClear" aria-pressed="false">清透水晶</button>
+      </div>
+    </div>
+    <div class="cc-row">
+      <span>玻璃浓度</span>
+      <input type="range" id="glassRange" class="cc-range" min="20" max="82" value="44" aria-label="调节液态玻璃浓度">
+    </div>
+    <div class="cc-row"><span>运行中</span><b id="runningCount"></b></div>
+    <div class="cc-row"><span>排序状态</span><b id="storageStatus"></b></div>
+  </div>
+  <div class="cc-foot">
+    <small>拖拽或 ⇧←→ 排序</small>
+    <button type="button" id="reset" class="text-btn">恢复默认</button>
+  </div>
 </aside>
-<div id="shelf" class="glass">
- <nav id="groups" aria-label="分组"></nav>
- <nav id="running" aria-label="运行中的应用"></nav>
+
+<div id="shelf" class="lg" role="region" aria-label="Tuckbar 启动与切换栏">
+  <nav id="groups" class="lg" aria-label="分组"></nav>
+  <nav id="running" class="lg" aria-label="运行中的应用"></nav>
 </div>
+
 <script>
 const $ = id => document.getElementById(id)
-const apps = {
-  Ink: ['#679aff','#3534b4','M4 20l2-6L17 3l4 4L10 18zM14 6l4 4M4 20l6-2'],
-  Prism: ['#ff9274','#c52b83','M12 3L2 20h20ZM12 3v11l10 6M12 14L2 20'],
-  Frame: ['#54cbbf','#10768c','M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M3 13l5-4 6 6 3-3 4 4'],
-  Loop: ['#bb8afa','#6f3dd0','M12 12C2-4-3 25 9 16l6-8C27-1 22 28 12 12Z'],
-  Orbit: ['#46cfff','#0962d9','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3q-9 9 0 18 9-9 0-18M3 12h18'],
-  Atlas: ['#7ed8a6','#209967','M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6 3V6'],
-  Post: ['#ffad42','#ed5234','M2 5h20v14H2ZM2 5l10 8L22 5'],
-  Pulse: ['#ff799c','#e12954','M2 12h5l3-8 4 16 3-8h5'],
-  Echo: ['#7b7df4','#4133a2','M3 10v4m4-8v12m5-15v18m5-13v8m4-6v4'],
-  Reel: ['#fd99ca','#b73578','M5 3v18l15-9z'],
-  Shell: ['#576a87','#151c32','M4 5l7 7-7 7m9 0h7'],
-  Calc: ['#6c99b7','#293e63','M3 7h6M6 4v6m8-3h7M4 15l5 5m-5 0 5-5m6 1h6m-6 4h6'],
-  Memo: ['#ffce55','#f18b2a','M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3'],
-  Vault: ['#62d4d0','#1982b2','M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2'],
-  Talk: ['#8add63','#17a36d','M21 11a9 8 0 1 0-14 7l-2 4 7-3a9 8 0 0 0 9-8ZM8 11h.1m4 0h.1m4 0h.1'],
-  Wave: ['#40caef','#3260ee','M2 9q5-5 10 0t10 0M2 15q5-5 10 0t10 0']
+
+const iconSculptures = {
+  Ink: `
+    <rect class="fg2" x="24" y="20" width="46" height="58" rx="12" transform="rotate(-7 47 49)"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M53 20 73 51l-9 26H42l-9-26 20-31Z"/>
+      <path class="fg3" d="M51.5 22h3v27h-3z"/>
+      <circle class="fg3" cx="53" cy="51" r="4"/>
+    </g>`,
+  Prism: `
+    <polygon class="fg2" points="56,22 83,74 35,74"/>
+    <g filter="url(#ig-drop)">
+      <polygon class="fg1" points="46,20 74,74 18,74"/>
+    </g>`,
+  Frame: `
+    <rect class="fg2" x="18" y="22" width="64" height="56" rx="14"/>
+    <circle class="fg1" cx="63" cy="39" r="7"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M21 67 41 45l22 23 14-12v10a10 10 0 0 1-10 10H31a10 10 0 0 1-10-9Z"/>
+    </g>`,
+  Loop: `
+    <path class="st2" d="M34 64c-10 0-17-6.5-17-14s7-14 17-14c14 0 18 28 32 28 10 0 17-6.5 17-14s-7-14-17-14" fill="none" stroke-width="10.5" stroke-linecap="round"/>
+    <g filter="url(#ig-drop)">
+      <path class="st1" d="M66 36c-14 0-18 28-32 28-10 0-17-6.5-17-14s7-14 17-14c14 0 18 28 32 28" fill="none" stroke-width="10.5" stroke-linecap="round"/>
+    </g>`,
+  Orbit: `
+    <circle class="fg2" cx="50" cy="50" r="31"/>
+    <circle class="st2" cx="50" cy="50" r="24.5" fill="none" stroke-width="2.4" stroke-dasharray="2 5.5"/>
+    <g filter="url(#ig-drop)">
+      <polygon class="fg1" points="69,31 55,55 31,69 45,45"/>
+      <circle class="fg3" cx="50" cy="50" r="3.6"/>
+    </g>`,
+  Atlas: `
+    <path class="fg2" d="M21 28 48 21v52l-27 7V28Z"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M48 21 79 29v51l-31-7V21Z"/>
+      <circle class="fg3" cx="63" cy="46" r="5.8"/>
+    </g>`,
+  Post: `
+    <rect class="fg2" x="25" y="21" width="50" height="38" rx="9"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M18 40l32 21 32-21v28a11 11 0 0 1-11 11H29a11 11 0 0 1-11-11V40Z"/>
+    </g>`,
+  Pulse: `
+    <circle class="fg2" cx="50" cy="50" r="30"/>
+    <g filter="url(#ig-drop)">
+      <path class="st1" d="M20 52h15l8-19 13 35 9-21 5 5h10" fill="none" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>`,
+  Talk: `
+    <rect class="fg2" x="35" y="21" width="46" height="34" rx="15"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M46 31c16.5 0 28 10 28 22.5S62.5 76 46 76c-4.8 0-9.4-.9-13.3-2.6L21 77l3.6-9.8C20.5 63.3 18 58.6 18 53.5 18 41 29.5 31 46 31Z"/>
+    </g>`,
+  Wave: `
+    <path class="st2" d="M30 49a20 20 0 0 0 40 0M50 69v10" fill="none" stroke-width="6.8" stroke-linecap="round"/>
+    <g filter="url(#ig-drop)">
+      <rect class="fg1" x="38" y="20" width="24" height="40" rx="12"/>
+    </g>`,
+  Echo: `
+    <rect class="fg2" x="20" y="40" width="8.5" height="20" rx="4.25"/>
+    <rect class="fg2" x="71.5" y="38" width="8.5" height="24" rx="4.25"/>
+    <g filter="url(#ig-drop)">
+      <rect class="fg1" x="33" y="29" width="8.5" height="42" rx="4.25"/>
+      <rect class="fg1" x="45.75" y="20" width="8.5" height="60" rx="4.25"/>
+      <rect class="fg1" x="58.5" y="31" width="8.5" height="38" rx="4.25"/>
+    </g>`,
+  Reel: `
+    <circle class="fg2" cx="50" cy="50" r="30"/>
+    <g filter="url(#ig-drop)">
+      <path class="fg1" d="M43 35.5c0-2.5 2.7-4 4.9-2.7l21 13.5c2.1 1.3 2.1 4.1 0 5.4l-21 13.5c-2.2 1.3-4.9-.2-4.9-2.7v-27Z"/>
+    </g>`,
+  Shell: `
+    <rect class="fg2" x="18" y="22" width="64" height="56" rx="14"/>
+    <g filter="url(#ig-drop)">
+      <path class="st1" d="m31 39 14 11-14 11M52 61h16" fill="none" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>`,
+  Calc: `
+    <rect class="fg2" x="22" y="22" width="25" height="25" rx="8"/>
+    <rect class="fg2" x="53" y="22" width="25" height="25" rx="8"/>
+    <rect class="fg2" x="22" y="53" width="25" height="25" rx="8"/>
+    <g filter="url(#ig-drop)">
+      <rect class="fg1" x="53" y="53" width="25" height="25" rx="8"/>
+    </g>`,
+  Memo: `
+    <rect class="fg2" x="22" y="20" width="56" height="60" rx="13"/>
+    <g filter="url(#ig-drop)">
+      <rect class="fg1" x="22" y="20" width="56" height="15" rx="7.5"/>
+      <rect class="fg1" x="31" y="45" width="38" height="6" rx="3"/>
+      <rect class="fg1" x="31" y="58" width="26" height="6" rx="3"/>
+    </g>`,
+  Vault: `
+    <circle class="fg2" cx="50" cy="50" r="29"/>
+    <g filter="url(#ig-drop)">
+      <circle class="fg1" cx="50" cy="50" r="18"/>
+      <circle class="fg3" cx="50" cy="47" r="4.5"/>
+      <rect class="fg3" x="48" y="49" width="4" height="9" rx="2"/>
+    </g>`
 }
+
+const groupGlyphs = {
+  '创作': 'M12 4.5 13.7 9l4.5 1.7-4.5 1.7L12 17l-1.7-4.6L5.8 10.7 10.3 9 12 4.5Z',
+  '浏览': 'M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15Zm3.1 4.4-1.8 4.4-4.4 1.8 1.8-4.4 4.4-1.8Z',
+  '交流': 'M18.5 11.4c0 3.3-2.9 6-6.5 6-1.1 0-2.1-.2-3-.6L5.5 18l1-2.8c-.9-1-1.5-2.3-1.5-3.8 0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6Z',
+  '影音': 'M6.5 10v4m3.7-6.5v9m3.6-11v13m3.7-8.5v4',
+  '工具': 'M6.5 8 10.5 12l-4 4m6 0h5'
+}
+
+/* Balanced Apple Industrial Icon Palette:
+   - Frosted Porcelain tiles (Ink, Post, Memo, Atlas) with crisp ink/cobalt/amber/sage sculptures
+   - Space Graphite tiles (Shell, Calc, Vault, Loop) with silver/amber glass relief
+   - Muted low-saturation system tints (Orbit, Frame, Prism, Talk, Wave, Echo, Reel, Pulse) */
+const apps = {
+  Ink: {
+    a:'rgba(250,251,254,.94)', b:'rgba(226,232,240,.90)',
+    fg1:'#1e3a8a', fg2:'rgba(37,99,235,.22)', fg3:'rgba(255,255,255,.88)',
+    file:'桌面记忆随笔.md',
+    sections:[
+      ['回到上次现场','让桌面记住做事的上下文','切回写作时，编辑器与参考资料都停在昨天离开的段落。顺手排好的工具位置保持稳定，不随使用频率自动跳动。'],
+      ['安静的菜单栏','一切顺利时不打扰视线','顶部菜单栏完全融于壁纸，把空间让给正在处理的内容；需要核对状态时，再点开右上角概览面板。'],
+      ['肌肉记忆优先','手工顺序永远优先于智能重排','连续打开同一个应用多次，分组与图标也不会擅自换位。拖动或按 Shift + 方向键调整后立即记住。']
+    ]
+  },
+  Prism: {
+    a:'rgba(76,86,142,.88)', b:'rgba(46,53,96,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.36)', fg3:'rgba(20,25,48,.32)',
+    file:'液态折射规范.prism',
+    sections:[
+      ['无色光学玻璃','克制中性色板与水滴弯月面','玻璃本身保持纯净无色，不掺荧光色偏；依靠微暗外框与双极镜面高光呈现通透厚度。'],
+      ['原生色彩节奏','白瓷、深空石墨与低饱和系统色','模拟真实 macOS 原生应用矩阵的明暗节奏，也可在右上角一键切换为全透明水晶浮雕图标。'],
+      ['动态光源响应','随指针流转的镜面折射','鼠标滑过底部托盘与浮层时，玻璃边缘的高光角度随光标位置细腻流转。']
+    ]
+  },
+  Frame: {
+    a:'rgba(59,118,156,.88)', b:'rgba(36,80,110,.92)',
+    fg1:'rgba(255,255,255,.94)', fg2:'rgba(255,255,255,.34)', fg3:'rgba(15,32,48,.3)',
+    file:'同心圆角与间距.frame',
+    sections:[
+      ['极简信息密度','没有必要解释的文字默认省略','保留纯粹的液态玻璃质感，同时去掉重复的计数胶囊、关闭圆框与底栏说明书。'],
+      ['弹层避让','展开分组不遮挡底部触发区','分组浮层始终悬浮在对应入口正上方并留出呼吸间隙，点按外部或按 Esc 即可收起。'],
+      ['窄屏自适应','小视口保留完整操作入口','紧凑窗口下自动收拢侧栏，底部托盘支持横向顺滑滚动而不截断末尾应用。']
+    ]
+  },
+  Loop: {
+    a:'rgba(54,59,72,.90)', b:'rgba(28,32,41,.94)',
+    fg1:'rgba(248,250,252,.94)', fg2:'rgba(203,213,225,.34)', fg3:'rgba(0,0,0,.35)',
+    file:'焦点与过渡.loop',
+    sections:[
+      ['克制的反馈','过渡只用于交代空间关系','悬停与展开仅使用短促平滑的微位移与折射高光响应，不加多余弹跳。'],
+      ['单实例切换','已运行应用只切换焦点','无论从组内网格还是底部运行区点按，同一应用始终只有一个运行图标。'],
+      ['减少动态效果','尊重系统无障碍偏好','开启减少动态效果或降低透明度偏好后，自动关闭过渡动画或回退为高对比稳态表面。']
+    ]
+  },
+  Orbit: {
+    a:'rgba(43,102,178,.88)', b:'rgba(27,66,122,.92)',
+    fg1:'rgba(255,255,255,.96)', fg2:'rgba(255,255,255,.32)', fg3:'rgba(20,42,82,.42)',
+    file:'docs.local / principles',
+    sections:[
+      ['原生边界','增强桌面而不替代系统习惯','保留 macOS 原生菜单栏、控制中心与熟悉的快捷键，每项能力均可独立关闭并随时退回原桌面。'],
+      ['键盘完整可达','鼠标易发现，键盘亦直达','Tab 进入底部栏，方向键漫游，Enter 启动，Esc 收起浮层并将焦点精确归还原触发按钮。'],
+      ['离线与隐私','零外部请求与严格 CSP','单文件内联全部样式、脚本与矢量图形，仅在本地保存五个演示分组的排列顺序。']
+    ]
+  },
+  Atlas: {
+    a:'rgba(249,250,252,.94)', b:'rgba(226,232,238,.90)',
+    fg1:'#1f6f5c', fg2:'rgba(31,111,92,.24)', fg3:'rgba(255,255,255,.88)',
+    file:'状态流向.atlas',
+    sections:[
+      ['单一数据源','界面直接由布局与会话派生','运行数量与当前焦点实时计算，不维护第二份冗余计数。'],
+      ['布局校验','异常存储自动回退默认样例','读取本地排序时严格核对分组与应用全排列，损坏数据自动回退并给出温和提示。'],
+      ['浮层互斥','同一时刻只打开一个浮层','展开分组或控制面板时自动收起另一处浮层，避免多层玻璃堆叠。']
+    ]
+  },
+  Post: {
+    a:'rgba(250,251,254,.94)', b:'rgba(225,231,240,.90)',
+    fg1:'#2558a8', fg2:'rgba(37,88,168,.24)', fg3:'rgba(255,255,255,.88)',
+    file:'体验走查纪要.eml',
+    sections:[
+      ['材质与简洁兼得','既要水润通透，也要零废话排版','用无色液态玻璃的边缘折射和通透侧栏还原 macOS 27 质感，同时保持正文干净利落。'],
+      ['焦点闭环','关闭或最小化后焦点自然落位','最小化窗口后焦点回到该应用的运行图标；退出应用后平滑落回相邻运行项。'],
+      ['存储降级','配额受限时保持当前会话可用','当浏览器阻止写入存储时提示“仅本次有效”，拖拽与键盘移位仍可正常操作。']
+    ]
+  },
+  Pulse: {
+    a:'rgba(184,78,62,.88)', b:'rgba(136,48,36,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.28)', fg3:'rgba(40,12,8,.3)',
+    file:'桌面工具周刊.rss',
+    sections:[
+      ['何时保持安静','顺利运行时无需刷存在感','顶栏右侧仅保留轻量图标与数字，不弹常驻横幅。'],
+      ['可预测的位置','不靠算法猜测打乱手工布局','工具放在哪里就在哪里，形成闭着眼也能点到的肌肉记忆。'],
+      ['本地优先','桌面习惯属于使用者个人','所有配置与排序离线可用，不依赖云端同步。']
+    ]
+  },
+  Talk: {
+    a:'rgba(46,134,98,.88)', b:'rgba(28,94,66,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.34)', fg3:'rgba(10,40,26,.3)',
+    file:'#desktop-craft',
+    sections:[
+      ['#desktop-craft','分组在左，运行项在右','全部运行窗口关闭后，右侧运行区与折射分隔线自动收拢隐藏。'],
+      ['#keyboard','Shift + 左右方向键直接换位','移动到首尾边界时给出轻提示且保持原顺序不变。'],
+      ['#publication','公开提交前检查脱敏与身份','全部示例名称、文稿与终端输出均为虚构合成数据。']
+    ]
+  },
+  Wave: {
+    a:'rgba(52,110,122,.88)', b:'rgba(31,74,84,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.36)', fg3:'rgba(10,30,36,.3)',
+    file:'语音走查室', kind:'wave',
+    sections:[
+      ['走查房间','随时一步切回编辑器','在交流窗口与文稿之间切换仅改变当前焦点，不产生重复运行项。'],
+      ['后台驻留','最小化即退回底部运行栏','点击左上角黄色按钮收起窗口，底部指示点保持常亮。'],
+      ['最小权限','演示环境不触碰任何音频硬件','纯界面静态频谱模拟，零权限请求。']
+    ]
+  },
+  Echo: {
+    a:'rgba(64,76,118,.88)', b:'rgba(38,46,78,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.36)', fg3:'rgba(14,18,36,.3)',
+    file:'海岸白噪音', kind:'wave',
+    sections:[
+      ['海岸白噪音','安静陪伴专注工作','后台驻留时仅占底部运行区一枚图标，点击即唤回前台。'],
+      ['深空黑曜玻璃','深色模式下沉静不刺眼','右上角控制面板内可一键切换浅色与深色桌面。'],
+      ['干净退出','红色按钮关闭并回收槽位','退出后底部托盘宽度平滑收敛。']
+    ]
+  },
+  Reel: {
+    a:'rgba(156,62,76,.88)', b:'rgba(110,36,48,.92)',
+    fg1:'rgba(255,255,255,.95)', fg2:'rgba(255,255,255,.30)', fg3:'rgba(40,10,18,.3)',
+    file:'交互走查.mov',
+    sections:[
+      ['01 启动与切换','两步直达任意归类应用','点击分组展开液态玻璃网格，选择应用立即打开或切至前台。'],
+      ['02 拖拽与持久化','刷新后保持自定义顺序','拖动分组或组内图标换位，重新加载页面验证排序保留。'],
+      ['03 极端数量','16 个应用全开横向滚动','小窗口下依然可以顺滑滚到最后一个图标。']
+    ]
+  },
+  Shell: {
+    a:'rgba(38,42,52,.92)', b:'rgba(20,23,30,.96)',
+    fg1:'#e2e8f0', fg2:'rgba(255,255,255,.12)', fg3:'#0f172a',
+    file:'~/workspace/tuckbar — zsh', kind:'term',
+    sections:[
+      ['verify','$ ./scripts/verify-prototype --offline','✓ 5 groups · 16 apps schema valid\n✓ 0 external requests · CSP default-src none\n✓ single-instance & Escape focus return passed'],
+      ['layout','$ ./scripts/check-geometry --viewports 1280x800,375x667','✓ liquid glass popover clearance: 12px\n✓ empty running list collapse: ok\n✓ 16-app horizontal scroll overflow: ok'],
+      ['diff','$ git diff --cached --check','✓ no whitespace errors\n✓ synthetic fixtures only · zero personal paths']
+    ]
+  },
+  Calc: {
+    a:'rgba(52,58,70,.90)', b:'rgba(28,32,40,.94)',
+    fg1:'#e08b2c', fg2:'rgba(255,255,255,.24)', fg3:'#1e293b',
+    file:'栅格与圆角计算', kind:'term',
+    sections:[
+      ['同心曲率','outer_radius - padding = inner_radius','window = 20px  |  popover = 20px  |  dock = 23px\ntile   = 13px  |  icon    = 22.5% |  pill = 999px'],
+      ['光学分层','无色纯净 Liquid Glass 四层栈','1. 低饱和中性背景柔化  2. 水滴弯月面内高光/回光\n3. 1.15px 双极银白镜面边 4. 光标跟随动态表面流光'],
+      ['间距网格','4px 基准节奏','4 / 8 / 12 / 16 / 24 px，以通透层次替代杂乱边框']
+    ]
+  },
+  Memo: {
+    a:'rgba(252,251,247,.95)', b:'rgba(232,228,218,.90)',
+    fg1:'#c97a22', fg2:'rgba(120,113,108,.18)', fg3:'#ffffff',
+    file:'设计要点备忘',
+    sections:[
+      ['克制的工业色板','告别高饱和荧光青与彩虹糖撞色','采用银雾暖石与午夜钛黑桌面背景，搭配白瓷、石墨与低饱和系统色图标。'],
+      ['三种分组样式','右上角控制面板一键切换对比','同一份原型内集成“应用栈 / 文件夹 / 胶囊”三种底部分组样式与清透水晶图标模式。'],
+      ['保持极简排版','质感在线的同时绝不堆砌废话','不加多余胶囊标签、不套多层灰盒卡片。']
+    ]
+  },
+  Vault: {
+    a:'rgba(44,54,64,.90)', b:'rgba(24,30,38,.94)',
+    fg1:'rgba(241,245,249,.94)', fg2:'rgba(203,213,225,.28)', fg3:'rgba(24,30,38,.65)',
+    file:'本地保险箱',
+    sections:[
+      ['零真实数据','只使用虚构应用与合成文稿','不读取主机名、路径或系统设置。'],
+      ['最小本地存储','仅记录五个分组的排序数组','随时可在右上角控制面板一键恢复默认排序。'],
+      ['安全撤回','取消拖动不触发写入','拖动中途按 Esc 立即恢复原位。']
+    ]
+  }
+}
+
 const defaults = [
-  ['创作',['Ink','Prism','Frame','Loop']], ['浏览',['Orbit','Atlas','Post','Pulse']],
-  ['交流',['Talk','Wave']], ['影音',['Echo','Reel']], ['工具',['Shell','Calc','Memo','Vault']]
+  ['创作',['Ink','Prism','Frame','Loop']],
+  ['浏览',['Orbit','Atlas','Post','Pulse']],
+  ['交流',['Talk','Wave']],
+  ['影音',['Echo','Reel']],
+  ['工具',['Shell','Calc','Memo','Vault']]
 ]
+
 const key = 'tuckbar.layout.v1'
-let layout = structuredClone(defaults), stored = '默认', timer
-let running = ['Orbit','Ink','Echo'], active = '', opened = '创作', drag = null
+let layout = structuredClone(defaults)
+let stored = '默认'
+let running = ['Orbit','Ink','Echo']
+let active = 'Ink'
+let opened = '创作'
+let largeWin = false
+let sectionIdx = {}
+let drag = null
+let timer
+
+if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+  document.body.dataset.mode = 'night'
+}
+
 function notify(text) {
   $('notice').textContent = text
   clearTimeout(timer)
-  timer = setTimeout(() => $('notice').textContent = '', 3000)
+  timer = setTimeout(() => { $('notice').textContent = '' }, 2600)
 }
-function permutation(a,b) {
+
+function permutation(a, b) {
   return Array.isArray(a) && a.length === b.length && b.every(v => a.includes(v))
 }
+
+let storageReadable = false
+let rawSaved = null
 try {
-  const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-  if (saved !== null) {
-    if (!Array.isArray(saved) || !permutation(saved.map(g => g[0]), defaults.map(g => g[0])) ||
-        !saved.every(([name,list]) => permutation(list, defaults.find(g => g[0] === name)[1]))) throw Error()
+  rawSaved = localStorage.getItem(key)
+  storageReadable = true
+} catch {
+  stored = '仅本次有效'
+}
+
+if (storageReadable && rawSaved !== null) {
+  try {
+    const saved = JSON.parse(rawSaved)
+    if (!Array.isArray(saved) ||
+        !permutation(saved.map(g => g[0]), defaults.map(g => g[0])) ||
+        !saved.every(([name, list]) => permutation(list, defaults.find(g => g[0] === name)[1]))) {
+      throw Error()
+    }
     layout = saved
     stored = '已保存'
+  } catch {
+    stored = '使用示例'
+    notify('无法读取排序，已载入示例')
   }
-} catch {
-  stored = '使用示例'
-  notify('无法读取排序，已载入示例')
 }
+
 function save() {
   try {
-    localStorage.setItem(key,JSON.stringify(layout))
+    localStorage.setItem(key, JSON.stringify(layout))
     stored = '已保存'
   } catch {
     stored = '仅本次有效'
     notify('无法保存，排序仅本次有效')
   }
 }
-function glyph(name) {
-  return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+apps[name][2]+'"/></svg>'
-}
-function colors(name) {
-  return '--a:'+apps[name][0]+';--b:'+apps[name][1]
-}
-const folders = {
-  创作:['#ffab6a','#f4653e','M7 17l1-4L18 3l3 3-10 10-4 1ZM6 16q0 5-5 5 2-2 1-3 0-3 4-2'],
-  浏览:['#73d8ff','#1385ee',apps.Orbit[2]],
-  交流:['#79ecaa','#10ad70',apps.Talk[2]],
-  影音:['#ff94b5','#ed336c','M6 4v16l13-8z'],
-  工具:['#a3a4bf','#535775',apps.Shell[2]]
-}
-function bundle(name) {
-  const [top,bottom,shape] = folders[name]
-  return `<span class="bundle"><svg viewBox="0 0 64 64" aria-hidden="true">
-    <defs><linearGradient id="t${name}" x2="0" y2="1"><stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>
-    <path d="M3 17Q3 10 10 10H23C28 10 27 15 33 15H54Q61 15 61 22V47Q61 55 53 55H11Q3 55 3 47Z" fill="${bottom}" stroke="#0002"/>
-    <rect x="6" y="17" width="52" height="28" rx="6" fill="#fffb"/>
-    <rect x="4" y="20" width="56" height="28" rx="6" fill="${top}"/>
-    <rect x="2" y="23" width="60" height="32" rx="7" fill="url(#t${name})" stroke="#fff7"/>
-    <path d="M4 26Q5 23 11 23H54Q59 23 60 26" stroke="#fffc" fill="none"/>
-    <path d="${shape}" transform="translate(20 27)" fill="none" stroke="#fffffff0" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg></span>`
-}
-// Distinct silhouettes keep the launch targets recognizable at Dock size.
-const artwork = {
-  Ink:'<path fill="#f8fcff" d="M15 0h70v100H15z"/><path stroke="#adc7e5" stroke-width="2" d="M15 29h70M15 45h70M15 61h70M15 77h70"/><path fill="#14347b" opacity=".2" d="M24 86l5-21 47-49 14 13-49 50z"/><g transform="rotate(39 52 49)"><rect x="43" y="4" width="19" height="78" rx="6" fill="#232538"/><path fill="#ffbd26" d="M43 21h19v54H43z"/><path fill="#ffe18b" d="M46 21h6v54h-6z"/><path fill="#ebb48e" d="M43 75h19L52.5 95Z"/><path fill="#202536" d="M49 88h7l-3.5 7z"/><path fill="#d9e5ee" d="M43 15h19v8H43z"/></g>',
-  Prism:'<path fill="#ffee9a" d="M50 9 92 82H8z"/><path fill="#ff5b49" d="M50 9 66 63 92 82z"/><path fill="#c50079" d="M8 82 66 63 92 82z"/><path fill="#fffbe0" d="M50 9 8 82 35 61z"/><path fill="#ff8d46" d="M35 61 66 63 8 82z"/><path fill="#fff" d="M50 30 64 61H35z"/>',
-  Frame:'<rect x="12" y="16" width="76" height="68" rx="13" fill="#ecfffc"/><rect x="18" y="22" width="64" height="56" rx="8" fill="#87deff"/><circle fill="#fff4ae" cx="62" cy="36" r="9"/><path fill="#04a6bd" d="M18 64 36 40 67 78H25Q18 78 18 71Z"/><path fill="#006885" d="M31 78 65 49 82 65V70Q82 78 74 78Z"/>',
-  Loop:'<path d="M50 50C7-19-7 99 36 67L64 33C107 1 93 119 50 50" stroke="#5422a2" stroke-width="15" fill="none" transform="translate(0 3)"/><path d="M50 50C7-19-7 99 36 67L64 33C107 1 93 119 50 50" stroke="#ffefff" stroke-width="13" fill="none"/>',
-  Orbit:'<circle cx="50" cy="50" r="37" fill="#2266df" stroke="#ffffff" stroke-width="4"/><circle cx="50" cy="50" r="31" stroke="#fff" stroke-width="4" stroke-dasharray="1.4 4.68" fill="none"/><path fill="#132773" opacity=".5" d="M18 81 46 45 82 24 56 59z"/><path fill="#fff" d="M18 78 44 44 56 56z"/><path fill="#ff5348" d="M82 22 44 44 56 56z"/><path fill="#0002" d="M18 78 82 22 56 56z"/>',
-  Echo:[24,46,67,34,57,28].map((h,i)=>`<rect x="${15+i*13}" y="${50-h/2}" width="7.5" height="${h}" rx="4" fill="white"/>`).join('')
-}
+
 function icon(name) {
-  const art = artwork[name]
-  const content = art ? '<svg aria-hidden="true" viewBox="0 0 100 100">'+art+'</svg>' : glyph(name)
-  return '<span class="icon'+(art?' art':'')+'" style="'+colors(name)+'">'+content+'</span>'
+  const app = apps[name]
+  return (
+    '<span class="icon" style="--a:'+app.a+';--b:'+app.b+';--fg1:'+app.fg1+';--fg2:'+app.fg2+';--fg3:'+app.fg3+'">' +
+      '<svg viewBox="0 0 100 100" aria-hidden="true">' + iconSculptures[name] + '</svg>' +
+    '</span>'
+  )
 }
+
 function opener() {
   return [...$('groups').children].find(b => b.dataset.id === opened) || $('meter')
 }
+
 function position() {
   if (!opened) return
-  const rect = opener().getBoundingClientRect()
-  const width = $('folder').offsetWidth
-  $('folder').style.left = Math.max(12,Math.min(innerWidth-width-12,rect.left+rect.width/2-width/2))+'px'
+  const btn = opener()
+  const shelfTop = $('shelf').getBoundingClientRect().top
+  const rect = btn.getBoundingClientRect()
+  const folder = $('folder')
+  const list = layout.find(g => g[0] === opened)[1]
+  const cols = Math.min(4, Math.max(2, list.length))
+  folder.style.width = 'min(' + (cols * 74 + 30) + 'px, calc(100vw - 20px))'
+  $('items').style.gridTemplateColumns = 'repeat(' + cols + ', minmax(0, 1fr))'
+  folder.style.bottom = Math.max(12, innerHeight - shelfTop + 12) + 'px'
+  folder.style.maxHeight = Math.max(150, shelfTop - 44) + 'px'
+  const width = folder.offsetWidth
+  folder.style.left = Math.max(10, Math.min(innerWidth - width - 10, rect.left + rect.width / 2 - width / 2)) + 'px'
 }
+
+function renderGroups() {
+  const v = document.body.dataset.variant
+  const isNight = document.body.dataset.mode === 'night'
+  if (v === 'a') {
+    return layout.map(([name, list]) => {
+      const hasRun = list.some(a => running.includes(a))
+      const slots = [0, 1, 2, 3].map(i => list[i] ? '<span class="mini-ico">'+icon(list[i])+'</span>' : '<span class="mini-slot"></span>').join('')
+      return (
+        '<button type="button" class="dock-btn" draggable="true" data-id="'+name+'" aria-label="'+name+'" aria-controls="folder" aria-expanded="'+(name === opened)+'">' +
+          '<span class="stack-box">'+slots+'</span>' +
+          (hasRun ? '<span class="dot" aria-hidden="true"></span>' : '') +
+        '</button>'
+      )
+    }).join('')
+  }
+  if (v === 'b') {
+    const back = isNight ? 'rgba(148,163,184,.32)' : 'rgba(100,116,139,.44)'
+    const frontTop = isNight ? 'rgba(226,232,240,.30)' : 'rgba(255,255,255,.78)'
+    const frontBot = isNight ? 'rgba(148,163,184,.18)' : 'rgba(203,213,225,.56)'
+    const stroke = isNight ? 'rgba(255,255,255,.38)' : 'rgba(255,255,255,.88)'
+    const glyphCol = isNight ? 'rgba(241,245,249,.90)' : 'rgba(30,41,59,.78)'
+    return layout.map(([name, list], idx) => {
+      const hasRun = list.some(a => running.includes(a))
+      const g = groupGlyphs[name]
+      const fid = 'lgf' + idx
+      const folderSvg =
+        '<svg class="folder-ico" viewBox="0 0 48 48" aria-hidden="true">' +
+          '<defs>' +
+            '<linearGradient id="'+fid+'f" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="'+frontTop+'"/><stop offset="1" stop-color="'+frontBot+'"/></linearGradient>' +
+          '</defs>' +
+          '<path d="M5 12.5A4.5 4.5 0 0 1 9.5 8h9.2c2 0 3.1 2.8 5.3 2.8h14.5A4.5 4.5 0 0 1 43 15.3v21.2a4.5 4.5 0 0 1-4.5 4.5h-29A4.5 4.5 0 0 1 5 36.5v-24Z" fill="'+back+'"/>' +
+          '<rect x="8.5" y="12.5" width="31" height="14" rx="3.5" fill="rgba(255,255,255,'+(isNight?'.62':'.90')+')"/>' +
+          '<rect x="4.5" y="16" width="39" height="25" rx="6.5" fill="url(#'+fid+'f)" stroke="'+stroke+'" stroke-width="1"/>' +
+          '<g transform="translate(14 18.5)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="'+glyphCol+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+g+'"/></svg></g>' +
+        '</svg>'
+      return (
+        '<button type="button" class="dock-btn" draggable="true" data-id="'+name+'" aria-label="'+name+'" aria-controls="folder" aria-expanded="'+(name === opened)+'">' +
+          folderSvg +
+          (hasRun ? '<span class="dot" aria-hidden="true"></span>' : '') +
+        '</button>'
+      )
+    }).join('')
+  }
+  return layout.map(([name, list]) => {
+    const hasRun = list.some(a => running.includes(a))
+    const g = groupGlyphs[name]
+    return (
+      '<button type="button" class="seg-btn" draggable="true" data-id="'+name+'" aria-controls="folder" aria-expanded="'+(name === opened)+'">' +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+g+'"/></svg>' +
+        '<span>'+name+'</span>' +
+        (hasRun ? '<span class="seg-dot" aria-hidden="true"></span>' : '') +
+      '</button>'
+    )
+  }).join('')
+}
+
+function renderStage(name) {
+  const app = apps[name]
+  const cur = sectionIdx[name] ?? 0
+  const [secTitle, headline, bodyText] = app.sections[cur]
+  let content = '<h2>'+headline+'</h2><p>'+bodyText+'</p>'
+  if (app.kind === 'term') {
+    const lines = bodyText.split('\n').map(l => '<div class="term-ok">'+l+'</div>').join('')
+    content = '<h2>'+secTitle+'</h2><div class="term"><div class="term-cmd">'+headline+'</div>'+lines+'</div>'
+  } else if (app.kind === 'wave') {
+    const heights = [32,64,48,88,58,42,78,54,36,72,60,44,82,50,38,66]
+    content += '<div class="wave" aria-hidden="true">'+heights.map(h => '<i style="height:'+h+'%"></i>').join('')+'</div>'
+  }
+  return (
+    '<div class="win-side">' +
+      '<div class="lights" role="group" aria-label="窗口控制">' +
+        '<button type="button" id="quit" class="tl" aria-label="退出 '+name+'" title="退出">×</button>' +
+        '<button type="button" id="hide" class="tl" aria-label="最小化 '+name+'" title="最小化">−</button>' +
+        '<button type="button" id="zoom" class="tl" aria-label="'+(largeWin?'还原窗口':'展开窗口')+'" title="缩放">+</button>' +
+      '</div>' +
+      '<div class="side-list" role="tablist" aria-label="'+name+' 内容">' +
+        app.sections.map(([st], idx) =>
+          '<button type="button" role="tab" class="side-row" data-sec="'+idx+'" aria-selected="'+(idx===cur)+'">'+st+'</button>'
+        ).join('') +
+      '</div>' +
+    '</div>' +
+    '<div class="win-main">' +
+      '<div class="win-head"><span class="win-file">'+app.file+'</span></div>' +
+      '<div class="win-body">'+content+'</div>' +
+      '<div class="win-note">离线演示会话 · 不读取系统数据</div>' +
+    '</div>'
+  )
+}
+
 function render() {
-  $('hint').hidden = true
-  $('menu').setAttribute('aria-expanded',String(!$('help').hidden))
-  $('groups').innerHTML = layout.map(([name]) =>
-    '<button aria-label="'+name+'" class="group" draggable="true" data-id="'+name+'" aria-controls="folder" aria-expanded="'+(name===opened)+'">'+bundle(name)+'</button>').join('')
+  $('tip').hidden = true
+  const isNight = document.body.dataset.mode === 'night'
+  $('modeDay').setAttribute('aria-pressed', String(!isNight))
+  $('modeNight').setAttribute('aria-pressed', String(isNight))
+  const isClear = document.body.dataset.icons === 'clear'
+  $('icoClear').setAttribute('aria-pressed', String(isClear))
+  $('icoJewel').setAttribute('aria-pressed', String(!isClear))
+  const curV = document.body.dataset.variant
+  for (const b of $('status').querySelectorAll('[data-v]')) {
+    b.setAttribute('aria-pressed', String(b.dataset.v === curV))
+  }
+
+  $('activeMenu').textContent = active || ''
+  $('groups').innerHTML = renderGroups()
+
   $('folder').hidden = !opened
   if (opened) {
     const list = layout.find(g => g[0] === opened)[1]
-    $('folder').style.width = 'min('+(list.length*82+24)+'px,calc(100vw - 24px))'
     $('title').textContent = opened
-    $('items').innerHTML = list.map(n => '<button class="tile" draggable="true" data-id="'+n+'">'+icon(n)+'<span>'+n+'</span></button>').join('')
-  } else $('items').replaceChildren()
+    $('items').innerHTML = list.map(n => {
+      const isRun = running.includes(n)
+      return (
+        '<button type="button" class="app-tile" draggable="true" data-id="'+n+'" aria-label="'+(isRun ? '切换到 ' : '启动 ') + n + '">' +
+          '<span class="tile-ico">' + icon(n) + '</span>' +
+          '<span class="tile-name">' + n + (isRun ? '<i class="run-pip" aria-hidden="true"></i>' : '') + '</span>' +
+        '</button>'
+      )
+    }).join('')
+  } else {
+    $('items').replaceChildren()
+  }
+
   $('running').innerHTML = running.map(n =>
-    '<button class="tile" aria-label="切换到 '+n+'" aria-pressed="'+(active===n)+'" data-id="'+n+'">'+icon(n)+'</button>').join('')
-  $('total').textContent = running.length
-  $('meter').setAttribute('aria-label','桌面概览，运行中 '+running.length+' 个应用')
-  $('meter').setAttribute('aria-expanded',String(!$('status').hidden))
-  $('runningCount').textContent = running.length
-  $('groupCount').textContent = layout.length
+    '<button type="button" class="dock-btn" aria-label="切换到 '+n+'" aria-pressed="'+(active === n)+'" data-id="'+n+'">' +
+      '<span class="icon-wrap">'+icon(n)+'</span>' +
+      '<span class="dot" aria-hidden="true"></span>' +
+    '</button>'
+  ).join('')
+
+  const statusOpen = !$('status').hidden
+  $('meter').innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' +
+      '<rect x="2.5" y="3.5" width="15" height="4.5" rx="2.25"/><circle cx="6.5" cy="5.75" r="1.2" fill="currentColor" stroke="none"/>' +
+      '<rect x="2.5" y="12" width="15" height="4.5" rx="2.25"/><circle cx="13.5" cy="14.25" r="1.2" fill="currentColor" stroke="none"/>' +
+    '</svg>' +
+    (running.length ? '<span>'+running.length+'</span>' : '')
+  $('meter').setAttribute('aria-label', '桌面控制与概览，运行中 ' + running.length + ' 个应用')
+  $('meter').setAttribute('aria-expanded', String(statusOpen))
+
+  $('runningCount').textContent = running.length + ' / 16'
   $('storageStatus').textContent = stored
-  $('stage').inert = Boolean(opened || !$('status').hidden || !$('help').hidden)
+
+  $('stage').inert = Boolean(opened || statusOpen)
+  $('stage').classList.toggle('large', largeWin)
   $('stage').hidden = !active
   if (active) {
-    $('stage').innerHTML = '<div class="row"><button id="quit" aria-label="退出" title="退出">×</button>'+
-      '<button id="hide" aria-label="最小化" title="最小化">−</button><button id="zoom" aria-label="切换窗口大小" title="切换窗口大小">+</button>'+
-      '<h2>'+active+'</h2><span class="spacer"></span><small>模拟窗口</small></div>'+
-      '<div class="preview" style="'+colors(active)+'">'+icon(active)+'</div>'
+    $('stage').innerHTML = renderStage(active)
+  } else {
+    $('stage').replaceChildren()
   }
+
   position()
 }
-function dismiss(focus = true) {
-  const control = $('help').hidden ? $('meter') : $('menu')
-  if (!opened && $('status').hidden && $('help').hidden) return
-  const name = opened
+
+function dismiss(restoreFocus = true) {
+  if (!opened && $('status').hidden) return
+  const prevOpened = opened
   opened = ''
-  $('help').hidden = $('status').hidden = true
+  $('status').hidden = true
   render()
-  if (focus) (name ? [...$('groups').children].find(b => b.dataset.id === name) : control).focus()
+  if (restoreFocus) {
+    const target = prevOpened
+      ? [...$('groups').children].find(b => b.dataset.id === prevOpened)
+      : $('meter')
+    target?.focus()
+  }
 }
+
 function launch(name) {
-  if (name !== active) $('stage').classList.remove('large')
   if (!running.includes(name)) running.push(name)
   active = name
   opened = ''
-  $('help').hidden = $('status').hidden = true
+  $('status').hidden = true
   render()
-  $('running').children[running.indexOf(name)].scrollIntoView({inline:'nearest'})
-  $('hide').focus({preventScroll:true})
+  $('running').children[running.indexOf(name)]?.scrollIntoView({inline:'nearest'})
+  $('hide')?.focus({preventScroll:true})
 }
+
 $('groups').onclick = e => {
   const b = e.target.closest('button')
   if (!b) return
-  if (opened === b.dataset.id) return dismiss()
-  $('help').hidden = $('status').hidden = true
+  if (opened === b.dataset.id) return dismiss(true)
+  $('status').hidden = true
   opened = b.dataset.id
   render()
   opener().scrollIntoView({inline:'nearest'})
-  $('items').firstElementChild.focus({preventScroll:true})
+  $('items').firstElementChild?.focus({preventScroll:true})
 }
-for (const id of ['items','running']) $(id).onclick = e => {
-  const b = e.target.closest('button')
-  if (b) launch(b.dataset.id)
-}
-$('stage').onclick = e => {
-  if (e.target.id === 'zoom') return $('stage').classList.toggle('large')
-  if (!['quit','hide'].includes(e.target.id)) return
-  const index = running.indexOf(active)
-  if (e.target.id === 'quit') running.splice(index,1)
-  active = ''
-  render()
-  const next = $('running').children[index] || $('running').lastElementChild || $('groups').firstElementChild
-  next.focus()
-}
-for (const [trigger,panel] of [['menu','help'],['meter','status']]) {
-  $(trigger).onclick = () => {
-    const show = $(panel).hidden
-    opened = ''
-    $('status').hidden = $('help').hidden = true
-    $(panel).hidden = !show
-    render()
-    if (show && panel==='status') $('reset').focus({preventScroll:true})
+
+for (const id of ['items', 'running']) {
+  $(id).onclick = e => {
+    const b = e.target.closest('button')
+    if (b) launch(b.dataset.id)
   }
 }
-$('theme').onclick = () => {
-  const dark = document.body.classList.toggle('dark')
-  $('theme').title = dark ? '切换日景' : '切换夜景'
-  $('theme').setAttribute('aria-label',$('theme').title)
-  $('theme').querySelector('path').setAttribute('d',dark
-    ? 'M10 5a5 5 0 1 0 .01 0M9 0h2v3H9zM9 17h2v3H9zM0 9h3v2H0zM17 9h3v2h-3zM2 3l1-1 3 3-1 1zM14 15l1-1 3 3-1 1zM2 17l3-3 1 1-3 3zM14 5l3-3 1 1-3 3z'
-    : 'M17.9 12A8.5 8.5 0 1 1 8 2a7.4 7.4 0 0 0 9.9 10Z')
-}
-function showHint(e) {
-  const b = e.target.closest('button')
-  if (!b || drag || b.dataset.id === opened) {
-    $('hint').hidden = true
+
+$('stage').onclick = e => {
+  const secBtn = e.target.closest('[data-sec]')
+  if (secBtn && active) {
+    sectionIdx[active] = Number(secBtn.dataset.sec)
+    render()
+    $('stage').querySelector('[data-sec="'+sectionIdx[active]+'"]')?.focus({preventScroll:true})
     return
   }
-  const rect = b.getBoundingClientRect()
-  const panel = $('folder').getBoundingClientRect()
-  const abovePanel = opened && rect.left < panel.right + 20 && rect.right > panel.left - 20
-  $('hint').style.bottom = (innerHeight - (abovePanel ? panel.top : $('shelf').getBoundingClientRect().top) + 7)+'px'
-  $('hint').textContent = b.dataset.id
-  $('hint').style.left = Math.max(36,Math.min(innerWidth-36,rect.left+rect.width/2))+'px'
-  $('hint').hidden = false
+  const btn = e.target.closest('button')
+  if (!btn) return
+  if (btn.id === 'zoom') {
+    largeWin = !largeWin
+    render()
+    $('zoom')?.focus({preventScroll:true})
+    return
+  }
+  if (!['quit', 'hide'].includes(btn.id)) return
+  const prev = active
+  const index = running.indexOf(prev)
+  if (btn.id === 'quit') running.splice(index, 1)
+  active = ''
+  render()
+  const focusTarget = btn.id === 'hide'
+    ? [...$('running').children].find(b => b.dataset.id === prev)
+    : ($('running').children[index] || $('running').lastElementChild || $('groups').firstElementChild)
+  focusTarget?.focus()
 }
-$('shelf').onpointerover = showHint
-$('shelf').addEventListener('focusin', e => {
-  if (e.target.matches(':focus-visible')) showHint(e)
+
+$('meter').onclick = () => {
+  const show = $('status').hidden
+  opened = ''
+  $('status').hidden = !show
+  render()
+  if (show) $('modeDay').focus({preventScroll:true})
+}
+
+$('status').addEventListener('click', e => {
+  const vb = e.target.closest('[data-v]')
+  if (!vb) return
+  document.body.classList.add('switching')
+  document.body.dataset.variant = vb.dataset.v
+  render()
+  document.body.offsetHeight
+  document.body.classList.remove('switching')
 })
-$('shelf').onpointerleave = () => $('hint').hidden = true
-$('shelf').addEventListener('focusout', () => $('hint').hidden = true)
+
+function setMode(mode) {
+  document.body.classList.add('switching')
+  document.body.dataset.mode = mode
+  render()
+  document.body.offsetHeight
+  document.body.classList.remove('switching')
+}
+$('modeDay').onclick = () => setMode('day')
+$('modeNight').onclick = () => setMode('night')
+
+$('icoClear').onclick = () => { document.body.dataset.icons = 'clear'; render() }
+$('icoJewel').onclick = () => { document.body.dataset.icons = 'jewel'; render() }
+
+$('glassRange').oninput = e => {
+  const v = Number(e.target.value) / 100
+  document.documentElement.style.setProperty('--lg-tint', v.toFixed(2))
+}
+
 $('reset').onclick = () => {
   layout = structuredClone(defaults)
   save()
   render()
-  if (stored === '已保存') notify('已恢复示例排序')
+  $('reset').focus({preventScroll:true})
+  if (stored === '已保存') notify('已恢复默认排序')
 }
-document.querySelector('.close').onclick = () => dismiss()
-document.addEventListener('click',e => {
-  if (!e.composedPath().some(el => ['shelf','status','meter','folder','menu','help'].includes(el.id))) dismiss(false)
+
+document.addEventListener('click', e => {
+  if (!e.composedPath().some(el => ['shelf', 'status', 'meter', 'folder'].includes(el.id))) {
+    dismiss(false)
+  }
 })
-function move(nav,from,to) {
+
+document.addEventListener('pointermove', e => {
+  for (const el of document.querySelectorAll('.lg:not([hidden])')) {
+    const r = el.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    el.style.setProperty('--px', x.toFixed(0) + 'px')
+    el.style.setProperty('--py', y.toFixed(0) + 'px')
+    const ang = Math.atan2(y - r.height / 2, x - r.width / 2) * (180 / Math.PI) + 90
+    el.style.setProperty('--ang', ang.toFixed(1) + 'deg')
+  }
+}, {passive: true})
+
+function move(nav, from, to) {
   const list = nav === $('groups') ? layout : layout.find(g => g[0] === opened)[1]
-  if (to < 0 || to >= list.length || from === to) return
-  list.splice(to,0,list.splice(from,1)[0])
-  save()
-  render()
-  nav.children[to].focus()
-  notify((stored === '已保存' ? '顺序已保存' : '仅本次有效')+' · 第 '+(to+1)+' 位')
-}
-document.addEventListener('keydown',e => {
-  if (e.key === 'Escape') {
-    if (drag) endDrag()
-    else dismiss()
+  if (from === to) return
+  if (to < 0 || to >= list.length) {
+    notify('已到达边界，顺序保持不变')
     return
   }
-  if (!['ArrowLeft','ArrowRight'].includes(e.key)) return
-  const nav = e.target.parentElement
-  if (!nav || nav.tagName !== 'NAV') return
-  e.preventDefault()
-  const from = [...nav.children].indexOf(e.target)
-  const to = from+(e.key==='ArrowLeft' ? -1 : 1)
-  if (e.shiftKey && nav !== $('running')) move(nav,from,to)
-  else nav.children[to]?.focus()
-})
-function endDrag() {
-  drag = null
-  document.querySelector('.drop')?.classList.remove('drop')
+  list.splice(to, 0, list.splice(from, 1)[0])
+  save()
+  render()
+  nav.children[to]?.focus()
+  notify((stored === '已保存' ? '顺序已保存' : '仅本次有效') + ' · 第 ' + (to + 1) + ' 位')
 }
-for (const nav of [$('groups'),$('items')]) {
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (drag) {
+      e.preventDefault()
+      endDrag(true)
+    } else if (opened || !$('status').hidden) {
+      e.preventDefault()
+      dismiss(true)
+    }
+    return
+  }
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return
+  const btn = e.target.closest('nav > button')
+  if (!btn) return
+  const nav = btn.parentElement
+  const from = [...nav.children].indexOf(btn)
+  if (from < 0) return
+
+  if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+    if (nav !== $('items') || e.shiftKey) return
+    e.preventDefault()
+    const cols = Math.min(4, Math.max(2, nav.children.length))
+    const step = e.key === 'ArrowUp' ? -cols : cols
+    nav.children[from + step]?.focus()
+    return
+  }
+
+  e.preventDefault()
+  const to = from + (e.key === 'ArrowLeft' ? -1 : 1)
+  if (e.shiftKey && nav !== $('running')) {
+    move(nav, from, to)
+  } else {
+    nav.children[to]?.focus()
+  }
+})
+
+function endDrag(cancelled = false) {
+  drag = null
+  document.querySelectorAll('.drop,.dragging').forEach(el => el.classList.remove('drop', 'dragging'))
+  if (cancelled) notify('已取消拖动，保持原顺序')
+}
+
+for (const nav of [$('groups'), $('items')]) {
   nav.ondragstart = e => {
-    $('hint').hidden = true
-    drag = {nav,from:[...nav.children].indexOf(e.target)}
-    e.dataTransfer.setData('text/plain',e.target.dataset.id)
+    const b = e.target.closest('button')
+    if (!b) return
+    $('tip').hidden = true
+    drag = {nav, from: [...nav.children].indexOf(b)}
+    b.classList.add('dragging')
+    e.dataTransfer.setData('text/plain', b.dataset.id)
     e.dataTransfer.effectAllowed = 'move'
   }
   nav.ondragover = e => {
     const b = e.target.closest('button')
     if (drag?.nav !== nav || !b) return
     e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
     nav.querySelector('.drop')?.classList.remove('drop')
     b.classList.add('drop')
+  }
+  nav.ondragleave = e => {
+    const b = e.target.closest('button')
+    if (b && !b.contains(e.relatedTarget)) b.classList.remove('drop')
   }
   nav.ondrop = e => {
     const b = e.target.closest('button')
     if (drag?.nav !== nav || !b) return
     e.preventDefault()
-    move(nav,drag.from,[...nav.children].indexOf(b))
-    endDrag()
+    const from = drag.from
+    const to = [...nav.children].indexOf(b)
+    endDrag(false)
+    move(nav, from, to)
   }
-  nav.ondragend = endDrag
+  nav.ondragend = () => endDrag(false)
 }
-window.onresize = position
-$('shelf').onscroll = () => {
-  $('hint').hidden = true
-  position()
+
+function showTip(e) {
+  const sel = document.body.dataset.variant === 'c' ? '#running button' : '#shelf button'
+  const b = e.target.closest(sel)
+  if (!b || drag || b.dataset.id === opened) {
+    $('tip').hidden = true
+    return
+  }
+  const rect = b.getBoundingClientRect()
+  const folderRect = $('folder').getBoundingClientRect()
+  const overlap = opened && rect.left < folderRect.right + 14 && rect.right > folderRect.left - 14
+  const anchorTop = overlap ? folderRect.top : rect.top
+  $('tip').textContent = b.dataset.id
+  $('tip').style.bottom = Math.max(8, innerHeight - anchorTop + 9) + 'px'
+  $('tip').style.left = Math.max(36, Math.min(innerWidth - 36, rect.left + rect.width / 2)) + 'px'
+  $('tip').hidden = false
 }
+$('shelf').addEventListener('pointerover', showTip)
+$('shelf').addEventListener('pointerleave', () => { $('tip').hidden = true })
+$('shelf').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) showTip(e) })
+$('shelf').addEventListener('focusout', () => { $('tip').hidden = true })
+
+window.addEventListener('resize', position)
+$('shelf').addEventListener('scroll', () => { $('tip').hidden = true; position() }, {passive: true})
+
 function updateClock() {
-  $('clock').textContent = new Date().toLocaleString('zh-CN',{month:'long',day:'numeric',weekday:'short',hour:'2-digit',minute:'2-digit'})
+  const now = new Date()
+  const wk = now.toLocaleDateString('zh-CN', {weekday:'short'})
+  const hm = now.toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit', hour12:false})
+  $('clock').textContent = wk + ' ' + hm
 }
 updateClock()
-setInterval(updateClock,30000)
+setInterval(updateClock, 30000)
+
 render()
 </script>
+</body>
 </html>

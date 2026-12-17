@@ -8,7 +8,7 @@ Tuckbar 想把 Dock、菜单栏和工作区连在一起。你可以按自己做�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-night.webp">
-  <img src="docs/desktop-day.webp" alt="Tuckbar 早期交互原型，展示桌面启动器、展开的创作分组和菜单栏状态入口。" width="100%">
+  <img src="docs/desktop-day.webp" alt="Tuckbar 交互原型，展示液态玻璃窗口、展开的创作分组、底部应用栈切换栏和菜单栏控制入口。" width="100%">
 </picture>
 
 ## 我们想做的桌面
@@ -28,7 +28,7 @@ Tuckbar 想把 Dock、菜单栏和工作区连在一起。你可以按自己做�
 
 ## 当前进展
 
-项目处于**交互设计阶段**。第一版用一个独立的 HTML 桌面验证应用组织、任务切换和菜单栏交互。工作区恢复与真实系统集成仍在规划中，尚未发布原生应用。
+项目处于**交互设计阶段**。第一版用一个独立的 HTML 桌面验证应用组织、任务切换和菜单栏交互，采用无色光学液态玻璃表面，可在右上角控制面板切换浅色 / 深色外观、三种底部分组样式（应用栈 / 文件夹 / 胶囊）以及清透水晶图标材质。工作区恢复与真实系统集成仍在规划中，尚未发布原生应用。
 
 打开 [desktop.html](prototypes/desktop.html)，点击 GitHub 文件页右上角的 **Download raw file**，下载后用浏览器打开即可离线体验。所有应用和窗口均为模拟，原型只在浏览器本地保存排序，不会读取或修改你的 Mac 配置。
 
