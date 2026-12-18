@@ -491,17 +491,16 @@ function draw(W,H,dark,clock,enter,s,kind,index){
   out('</g>')
  }
  const compact=W<592,small=H<530
- const scale=Math.min(prefs.scale,W<350?.76:compact?.85:kind==='air'?.95:1),step=Math.round(51*scale),slot=Math.round(59*scale),height=Math.round(78*scale)
- const y=H-height-(small?8:16),cy=y+height/2-2
- // Center the initial shelf once. New running apps use space to its right.
- const fixed=5*step+50
- const dx=Math.max(7,Math.round((W-fixed-5*slot)/2))
- const space=W-dx-fixed-7
+ const scale=Math.min(prefs.scale,W<350?.76:compact?.85:kind==='air'?.95:1),step=Math.round(42*scale),slot=Math.round(46*scale),height=Math.round(60*scale)
+ const y=H-height-(small?4:6),cy=y+height/2-3
+ const fixed=5*step+(s.run.length?34:16)
+ const space=W-fixed-14
  const overflow=s.run.length*slot>space
  const capacity=Math.max(1,Math.floor((space-(overflow?20:0))/slot))
  const count=Math.min(capacity,s.run.length),dw=fixed+count*slot+(overflow?20:0)
+ const dx=Math.round((W-dw)/2)
  const start=Math.min(s.offset,s.run.length-count)
- const gx=k=>dx+14+(prefs.order.indexOf(k)+.5)*step
+ const gx=k=>dx+8+(prefs.order.indexOf(k)+.5)*step
  const {cut,notch,top,left,mx,full,medium,extended,maxLeft,visible,hidden}=topLayout(W,kind)
  const bar=dark?'#fff':'#102033',mid=top/2
  const primary=index===0
@@ -597,7 +596,7 @@ function draw(W,H,dark,clock,enter,s,kind,index){
  }
  out('</g>')
  function dock(){
-  glass(dx,y,dw,height,height*.402)
+  glass(dx,y,dw,height,height*.27)
   prefs.order.forEach(k=>{
    const u=gx(k)
    if(s.pop===k){
@@ -609,12 +608,12 @@ function draw(W,H,dark,clock,enter,s,kind,index){
    if(k===s.active)out(`<path d="M${u-8} ${cy+height*.372}c5-5.2 11 5.2 16 0" stroke="${ink}" fill="none" stroke-linecap="round" stroke-width="2.35"/>`)
    hit('group:'+k,catalog[k][0]+(s.active===k?'，当前工作区':''),u-step*.46,cy-step*.46,step*.92,step*.92,s.pop?'':catalog[k][0],'groups')
   })
-  let divider=dx+14+step*5+11
+  let divider=dx+8+step*5+9
   if(count)box(divider,y+height*.2,1,height*.6,.5,tint,.28)
   s.run.slice(start,start+count).forEach((a,j)=>{
-   let u=divider+11+(j+.5)*slot
-   out('<g class="dockIcon" data-glyph="open:'+a+'">');app(a,u,cy,slot*.975);out('</g>')
-   out(dot(u,cy+height*.406,s.front===a?3.25:2,ink))
+   let u=divider+9+(j+.5)*slot
+   out('<g class="dockIcon" data-glyph="open:'+a+'">');app(a,u,cy,slot);out('</g>')
+   out(dot(u,cy+height*.43,2,s.front===a?ink:muted))
    hit('open:'+a,'切换到 '+a,u-slot*.47,cy-slot*.47,slot*.94,slot*.94,s.pop?'':a)
   })
   if(overflow){mark('right',dx+dw-15,cy,14);hit('next','下一组运行应用',dx+dw-27,cy-22,25,44)}

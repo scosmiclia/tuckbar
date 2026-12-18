@@ -1,0 +1,44 @@
+name: macOS
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: swift-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, xcode-27]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: git diff --check HEAD^ HEAD
+      - run: swift --version
+      - run: swift test
+      - run: bash scripts/build-app.sh
+      - name: Verify staged app
+        run: |
+          test -s .build/Tuckbar.app/Contents/Resources/Tuckbar.icns
+          plutil -lint .build/Tuckbar.app/Contents/Info.plist
+          codesign --verify --strict .build/Tuckbar.app
+      - name: Check the running app in the macOS session
+        run: swift scripts/check-launch.swift
+      - uses: actions/upload-artifact@v6
+        if: matrix.os == 'xcode-27' && github.event_name == 'push'
+        with:
+          name: Tuckbar-arm64-development
+          path: .build/Tuckbar.zip
+          if-no-files-found: error
+          retention-days: 7
