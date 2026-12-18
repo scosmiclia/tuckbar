@@ -156,7 +156,7 @@ struct GroupEditor: View {
             .labelsHidden().toggleStyle(.checkbox)
             .disabled(!saved && group.saved.count >= 2)
             if let url = workspace.url(for: id) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 28, height: 28)
+                ApplicationIcon(url: url, size: 28)
                 Text(workspace.name(for: id)).lineLimit(1)
             } else {
                 Text("不可用 · " + id).foregroundStyle(.secondary).lineLimit(1)

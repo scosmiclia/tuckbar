@@ -31,3 +31,19 @@ func desktopSurfacesFit() throws {
     #expect(deck.width == 334)
     #expect(deck.height > 40)
 }
+
+@Test func shelfCentersOnDisplayAndAvoidsSystemDock() {
+    let screen = CGRect(x: -1440, y: 100, width: 1440, height: 900)
+    let rightDock = CGRect(x: -1428, y: 110, width: 1356, height: 860)
+    let leftDock = CGRect(x: -1368, y: 110, width: 1356, height: 860)
+    let small = CGSize(width: 900, height: 60)
+    let wide = CGSize(width: 1340, height: 52)
+    for area in [leftDock, rightDock] {
+        let origin = shelfOrigin(size: small, screen: screen, available: area)
+        #expect(origin.x + small.width / 2 == screen.midX)
+        let edge = shelfOrigin(size: wide, screen: screen, available: area)
+        #expect(area.contains(CGRect(origin: edge, size: wide)))
+    }
+    let bottomDock = CGRect(x: -1428, y: 180, width: 1416, height: 790)
+    #expect(shelfOrigin(size: small, screen: screen, available: bottomDock).y == bottomDock.minY)
+}

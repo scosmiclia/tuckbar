@@ -84,10 +84,11 @@ final class Workspace: NSObject, ObservableObject {
     }
 
     func refresh() {
+        let frontmost = system.frontmostApplication?.processIdentifier
         let snapshot = system.runningApplications.compactMap { app -> RunningApp? in
             guard app.activationPolicy == .regular, !app.isTerminated,
                   let id = app.bundleIdentifier, let url = app.bundleURL else { return nil }
-            return RunningApp(id: id, pid: app.processIdentifier, url: url, isFrontmost: app.isActive)
+            return RunningApp(id: id, pid: app.processIdentifier, url: url, isFrontmost: app.processIdentifier == frontmost)
         }
         let apps = orderedApps(previous: running, snapshot: snapshot)
         if apps != running { running = apps }

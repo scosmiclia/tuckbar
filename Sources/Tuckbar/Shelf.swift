@@ -1,8 +1,28 @@
 import SwiftUI
 
+private struct DockBackdrop: NSViewRepresentable {
+    let radius: CGFloat
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .headerView
+        view.alphaValue = 0.65
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.wantsLayer = true
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.layer?.cornerRadius = radius
+    }
+}
+
 private extension View {
     @ViewBuilder
-    func surface(radius: CGFloat, solid: Bool = false) -> some View {
+    func surface(radius: CGFloat, solid: Bool = false, dock: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         if solid {
             background(Color(nsColor: .windowBackgroundColor), in: shape)
@@ -11,11 +31,22 @@ private extension View {
             if #available(macOS 26, *) {
                 glassEffect(.regular, in: shape)
             } else {
-                background(.regularMaterial, in: shape)
+                legacySurface(radius: radius, dock: dock)
             }
             #else
-            background(.regularMaterial, in: shape)
+            legacySurface(radius: radius, dock: dock)
             #endif
+        }
+    }
+
+    @ViewBuilder
+    private func legacySurface(radius: CGFloat, dock: Bool) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if dock {
+            background { DockBackdrop(radius: radius).allowsHitTesting(false) }
+                .overlay { shape.strokeBorder(.white.opacity(0.28), lineWidth: 0.75).allowsHitTesting(false) }
+        } else {
+            background(.regularMaterial, in: shape)
         }
     }
 }
@@ -29,6 +60,9 @@ struct Shelf: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var compact: Bool { workspace.options.compact }
+    private var iconSize: CGFloat { compact ? 38 : 46 }
+    private var groupSize: CGFloat { compact ? 36 : 42 }
+    private var rowHeight: CGFloat { iconSize + 6 }
     @FocusState private var focusedGroup: String?
 
     var body: some View {
@@ -55,9 +89,9 @@ struct Shelf: View {
                 }
                 .frame(maxWidth: min(maxWidth - 20, 380)).padding(10).surface(radius: 12)
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 0) {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                             if index < 9 {
                                 groupButton(group)
@@ -67,12 +101,14 @@ struct Shelf: View {
                             }
                         }
                     }
+                    .padding(.bottom, 6)
+                    .frame(height: rowHeight)
                 }
-                .frame(width: groupWidth, height: 48)
+                .frame(width: groupWidth, height: rowHeight)
                 if !workspace.running.isEmpty {
-                    Divider().frame(height: 36).padding(.horizontal, 6)
+                    Divider().frame(height: iconSize - 6).padding(.horizontal, 8)
                     ScrollView(.horizontal) {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 0) {
                             ForEach(workspace.running) { app in
                                 tile(id: app.id, url: app.url, named: false, active: app.isFrontmost)
                                     .contextMenu {
@@ -91,12 +127,12 @@ struct Shelf: View {
                             }
                         }
                     }
-                    .frame(width: runningWidth, height: 56)
+                    .frame(width: runningWidth, height: rowHeight)
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(height: compact ? 58 : 68)
-            .surface(radius: compact ? 23 : 27, solid: workspace.options.opaque || reduceTransparency)
+            .padding(.horizontal, 8)
+            .frame(height: rowHeight + 8)
+            .surface(radius: compact ? 14 : 16, solid: workspace.options.opaque || reduceTransparency, dock: true)
             .animation(workspace.options.animate && !reduceMotion ? .easeOut(duration: 0.16) : nil,
                        value: workspace.running.map(\.id))
             .disabled(workspace.busy)
@@ -118,13 +154,13 @@ struct Shelf: View {
     private var groups: [AppGroup] { workspace.store.layout.groups }
 
     private var groupWidth: CGFloat {
-        let available = workspace.running.isEmpty ? maxWidth - 24 : maxWidth * 0.55
-        return min(available, CGFloat(groups.count * (compact ? 40 : 46) - 4))
+        let available = workspace.running.isEmpty ? maxWidth - 16 : maxWidth * 0.55
+        return min(available, CGFloat(groups.count) * groupSize)
     }
 
     private var runningWidth: CGFloat {
-        let available = maxWidth - groupWidth - 45
-        return min(max(52, available), CGFloat(workspace.running.count * (compact ? 46 : 56) - 4))
+        let available = maxWidth - groupWidth - 33
+        return min(max(iconSize, available), CGFloat(workspace.running.count) * iconSize)
     }
 
     private func groupButton(_ group: AppGroup) -> some View {
@@ -139,8 +175,8 @@ struct Shelf: View {
             presented.wrappedValue.toggle()
         } label: {
             Image(systemName: group.symbol)
-                .font(.system(size: 21, weight: .medium))
-                .frame(width: compact ? 36 : 42, height: 44)
+                .font(.system(size: compact ? 18 : 21, weight: .medium))
+                .frame(width: groupSize, height: iconSize)
                 .overlay(alignment: .bottom) {
                     if workspace.activeGroup == group.id {
                         Image(systemName: "water.waves").font(.system(size: 8, weight: .bold))
@@ -210,8 +246,7 @@ struct Shelf: View {
                         HStack(spacing: -7) {
                             ForEach(group.saved, id: \.self) { id in
                                 if let url = workspace.url(for: id) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                        .resizable().frame(width: 32, height: 32)
+                                    ApplicationIcon(url: url, size: 32)
                                 }
                             }
                         }
@@ -234,17 +269,19 @@ struct Shelf: View {
         return Button {
             Task { await workspace.open(id) }
         } label: {
-            VStack(spacing: 3) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                    .resizable().frame(width: compact && !named ? 38 : 48, height: compact && !named ? 38 : 48)
+            VStack(spacing: named ? 3 : 0) {
+                ApplicationIcon(url: url, size: named ? 48 : iconSize)
                     .overlay { if workspace.opening == id { ProgressView().controlSize(.small) } }
                 if named {
                     Text(name).lineLimit(1).font(.caption)
                 } else {
-                    Circle().frame(width: 4, height: 4).opacity(active ? 1 : 0)
+                    Circle().frame(width: 4, height: 4)
+                        .opacity(active ? 1 : 0.78)
+                        .frame(height: 6)
                 }
             }
-            .frame(width: named ? 82 : (compact ? 42 : 52))
+            .frame(width: named ? 82 : iconSize)
+            .frame(height: named ? nil : rowHeight)
             .contentShape(Rectangle())
         }
         .help(name)

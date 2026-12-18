@@ -50,8 +50,7 @@ struct MenuTray: View {
                         ForEach(workspace.options.favorites, id: \.self) { id in
                             Button { action(.open(id)) } label: {
                                 if let url = workspace.url(for: id) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                                        .resizable().frame(width: 34, height: 34)
+                                    ApplicationIcon(url: url, size: 34)
                                 } else { Image(systemName: "questionmark.app").font(.title) }
                             }
                             .help(workspace.name(for: id))

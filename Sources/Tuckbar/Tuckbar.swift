@@ -1,6 +1,11 @@
 import SwiftUI
 import Combine
 
+func shelfOrigin(size: CGSize, screen: CGRect, available: CGRect) -> CGPoint {
+    let centered = (screen.midX - size.width / 2).rounded()
+    return CGPoint(x: max(available.minX, min(centered, available.maxX - size.width)), y: available.minY)
+}
+
 private final class ShelfPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     var shortcut: ((String) -> Bool)?
@@ -46,8 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             surface.hidesOnDeactivate = false
             surface.level = .floating
             surface.isReleasedWhenClosed = false
-            surface.collectionBehavior = [.moveToActiveSpace, .ignoresCycle]
+            surface.collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .ignoresCycle]
         }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil
+        )
         panel.shortcut = { [weak self] key in
             guard let self else { return false }
             switch key {
@@ -92,11 +100,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         return status.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
     }
 
+    @objc private func spaceChanged(_ notification: Notification) {
+        tray.close()
+        if workspace.group != nil { workspace.group = nil }
+        activity.expanded = false
+        workspace.refresh()
+    }
+
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         tray.close()
         top.orderOut(nil)
         top.contentView = nil
-        if panel.isVisible { show() }
+        if panel.isVisible { show(focus: false) }
         syncActivity()
     }
 
@@ -200,23 +215,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         workspace.group = nil
     }
 
-    private func show() {
+    private func show(focus: Bool = true) {
         guard let screen else { return }
-        let frame = screen.visibleFrame.insetBy(dx: 12, dy: 10)
+        let bounds = screen.frame
+        let frame = screen.visibleFrame.insetBy(dx: 12, dy: 6)
         workspace.refresh()
-        let view = Shelf(workspace: workspace, maxWidth: frame.width, edit: { [weak self] in self?.edit($0) }) { [weak self] size in
-            self?.place(size, in: frame)
-        } dismiss: { [weak self] in self?.hide() }
+        let place: (CGSize) -> Void = { [weak panel] size in
+            let origin = shelfOrigin(size: size, screen: bounds, available: frame)
+            panel?.setFrame(CGRect(origin: origin, size: size), display: true)
+        }
+        let view = Shelf(workspace: workspace, maxWidth: frame.width, edit: { [weak self] in self?.edit($0) },
+                         resize: place, dismiss: { [weak self] in self?.hide() })
         let host = NSHostingView(rootView: view)
         host.sizingOptions = []
         panel.contentView = host
-        place(host.fittingSize, in: frame)
-        panel.makeKeyAndOrderFront(nil)
-    }
-
-    private func place(_ size: CGSize, in frame: CGRect) {
-        let origin = CGPoint(x: (frame.midX - size.width / 2).rounded(), y: frame.minY)
-        panel.setFrame(CGRect(origin: origin, size: size), display: true)
+        place(host.fittingSize)
+        if focus { panel.makeKeyAndOrderFront(nil) }
     }
 }
 
