@@ -1,5 +1,6 @@
 """Make an offline, Git-ignored preview using a fixed set of macOS icons."""
 
+import argparse
 import base64
 import json
 import plistlib
@@ -8,17 +9,12 @@ from pathlib import Path
 
 APPS = {
     "Ink": ("TextEdit", "文本编辑"), "Prism": ("Freeform", "无边记"),
-    "Frame": ("Photos", "照片"), "Loop": ("Shortcuts", "快捷指令"),
     "Orbit": ("/Applications/Safari", "Safari"), "Atlas": ("Maps", "地图"),
     "Post": ("Mail", "邮件"), "Pulse": ("Preview", "预览"),
     "Talk": ("Messages", "信息"), "Wave": ("FaceTime", "FaceTime"),
     "Echo": ("Music", "音乐"), "Reel": ("TV", "Apple TV"),
     "Shell": ("Utilities/Terminal", "终端"), "Calc": ("Calculator", "计算器"),
     "Memo": ("Notes", "备忘录"), "Vault": ("Passwords", "密码"),
-}
-FOLDERS = {
-    "创作": "PicturesFolderIcon", "浏览": "SitesFolderIcon", "交流": "GroupFolder",
-    "影音": "MusicFolderIcon", "工具": "UtilitiesFolder",
 }
 
 
@@ -46,26 +42,30 @@ def png_frame(path):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wallpapers", nargs=2, type=Path, metavar=("LIGHT", "DARK"),
+                        help="Optional light and dark desktop JPEGs for local use only")
+    args = parser.parse_args()
+    wallpapers = {}
+    for key, path in zip(("light27", "dark27"), args.wallpapers or []):
+        data = path.read_bytes()
+        if not data.startswith(bytes.fromhex("ffd8ff")):
+            parser.error("Expected a JPEG for each wallpaper")
+        wallpapers[key] = "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+
     icons, labels = {}, {}
-    resources = Path("/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources")
-    for key in [*APPS, *FOLDERS]:
+    for key, (bundle, label) in APPS.items():
         try:
-            if key in APPS:
-                bundle, label = APPS[key]
-                icons[key] = png_frame(app_icon(bundle))
-                labels[key] = [label, Path(bundle).name]
-            else:
-                icons[key] = png_frame(resources / (FOLDERS[key] + ".icns"))
+            icons[key] = "data:image/png;base64," + png_frame(app_icon(bundle))
+            labels[key] = label
         except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
             print(f"{key}: using the built-in illustration")
-    if not labels:
-        raise SystemExit("No supported macOS application icons found.")
     source = Path(__file__).with_name("desktop.html")
     html = source.read_text(encoding="utf-8")
     marker = "const localAssets = null"
     if html.count(marker) != 1:
         raise SystemExit("Missing local asset slot in desktop.html")
-    payload = json.dumps({"icons": icons, "labels": labels}, ensure_ascii=False)
+    payload = json.dumps({"icons": icons, "labels": labels, "wallpapers": wallpapers}, ensure_ascii=False)
     output = source.parent.parent / ".build" / "Tuckbar-local.html"
     output.parent.mkdir(exist_ok=True)
     output.write_text(html.replace(marker, "const localAssets = " + payload), encoding="utf-8")
