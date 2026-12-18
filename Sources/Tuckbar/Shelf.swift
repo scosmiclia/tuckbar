@@ -19,26 +19,59 @@ private extension View {
 struct Shelf: View {
     @ObservedObject var workspace: Workspace
     let maxWidth: CGFloat
+    let edit: (String) -> Void
     let resize: (CGSize) -> Void
     let dismiss: () -> Void
     @FocusState private var focusedGroup: String?
 
     var body: some View {
         VStack(spacing: 10) {
-            if let message = workspace.failure, workspace.group == nil {
-                Text(message).font(.callout).padding(10).surface(radius: 12)
+            if let name = workspace.resuming {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("正在继续「" + name + "」").lineLimit(1).frame(maxWidth: 240)
+                    Button("停止") { workspace.cancelResume() }
+                }
+                .padding(10).surface(radius: 12)
+            } else if let message = workspace.failure ?? workspace.store.warning, workspace.group == nil {
+                HStack {
+                    Text(message).font(.callout).lineLimit(2)
+                    if workspace.failure != nil {
+                        Button("关闭", systemImage: "xmark") { workspace.clearFailure() }.labelStyle(.iconOnly)
+                    }
+                }
+                .frame(maxWidth: min(maxWidth - 20, 380)).padding(10).surface(radius: 12)
             }
             HStack(spacing: 4) {
-                ForEach(Array(AppGroup.presets.enumerated()), id: \.element.id) { index, group in
-                    groupButton(group)
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
+                ScrollView(.horizontal) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                            if index < 9 {
+                                groupButton(group)
+                                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
+                            } else {
+                                groupButton(group)
+                            }
+                        }
+                    }
                 }
+                .frame(width: groupWidth, height: 48)
                 if !workspace.running.isEmpty {
                     Divider().frame(height: 36).padding(.horizontal, 6)
                     ScrollView(.horizontal) {
                         HStack(spacing: 4) {
                             ForEach(workspace.running) { app in
                                 tile(id: app.id, url: app.url, named: false, active: app.isFrontmost)
+                                    .contextMenu {
+                                        Menu("添加到分组") {
+                                            ForEach(groups) { group in
+                                                Button(group.name) {
+                                                    workspace.change { $0.edit(group.id) { $0.add([app.id]) } }
+                                                }
+                                                .disabled(group.members.contains(app.id))
+                                            }
+                                        }
+                                    }
                             }
                         }
                     }
@@ -48,13 +81,14 @@ struct Shelf: View {
             .padding(.horizontal, 12)
             .frame(height: 68)
             .surface(radius: 27)
+            .disabled(workspace.busy)
         }
         .buttonStyle(.plain)
-        .disabled(workspace.opening != nil)
         .fixedSize()
         .onGeometryChange(for: CGSize.self) { $0.size } action: { resize($0) }
         .onExitCommand {
-            if let id = workspace.group {
+            if workspace.resuming != nil { workspace.cancelResume() }
+            else if let id = workspace.group {
                 workspace.group = nil
                 focusedGroup = id
             } else {
@@ -63,10 +97,16 @@ struct Shelf: View {
         }
     }
 
+    private var groups: [AppGroup] { workspace.store.layout.groups }
+
+    private var groupWidth: CGFloat {
+        let available = workspace.running.isEmpty ? maxWidth - 24 : maxWidth * 0.55
+        return min(available, CGFloat(groups.count * 46 - 4))
+    }
+
     private var runningWidth: CGFloat {
-        // Five 42 pt buttons, four gaps, insets and a divider stay pinned.
-        let fixed = CGFloat(AppGroup.presets.count * 46 + 41)
-        return min(max(52, maxWidth - fixed), CGFloat(workspace.running.count) * 56 - 4)
+        let available = maxWidth - groupWidth - 45
+        return min(max(52, available), CGFloat(workspace.running.count * 56 - 4))
     }
 
     private func groupButton(_ group: AppGroup) -> some View {
@@ -83,12 +123,18 @@ struct Shelf: View {
             Image(systemName: group.symbol)
                 .font(.system(size: 21, weight: .medium))
                 .frame(width: 42, height: 44)
+                .overlay(alignment: .bottom) {
+                    if workspace.activeGroup == group.id {
+                        Image(systemName: "water.waves").font(.system(size: 8, weight: .bold))
+                    }
+                }
                 .background(.primary.opacity(presented.wrappedValue ? 0.12 : 0),
                             in: RoundedRectangle(cornerRadius: 13))
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(group.id)
-        .help(group.id)
+        .accessibilityLabel(group.name)
+        .help(group.name)
+        .modifier(Ordering(workspace: workspace, item: Position(group.id)))
         .focused($focusedGroup, equals: group.id)
         .popover(isPresented: presented, arrowEdge: .bottom) {
             groupPanel(group)
@@ -100,28 +146,70 @@ struct Shelf: View {
     }
 
     private func groupPanel(_ group: AppGroup) -> some View {
-        let apps = group.members.compactMap { id in workspace.url(for: id).map { (id, $0) } }
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(group.id).font(.headline).padding(.horizontal, 6)
-            if let failure = workspace.failure {
-                Text(failure).font(.callout).foregroundStyle(.secondary)
+        let columns = min(4, max(1, group.members.count))
+        let width = CGFloat(max(3, columns) * 86)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(group.name).font(.headline).lineLimit(1)
+                Spacer()
+                Button("整理分组", systemImage: "ellipsis") { edit(group.id) }
+                    .labelStyle(.iconOnly).frame(width: 28, height: 22).help("整理分组")
             }
-            if apps.isEmpty {
-                Text("此分组没有已安装的应用").foregroundStyle(.secondary)
+            if let message = workspace.failure ?? workspace.store.warning {
+                Text(message).font(.callout).foregroundStyle(.secondary)
+            }
+            if group.members.isEmpty {
+                Button("添加应用…") { edit(group.id) }
             } else {
-                HStack(spacing: 4) {
-                    ForEach(apps, id: \.0) { id, url in
-                        tile(id: id, url: url, named: true, active: false)
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 4), count: columns), spacing: 8) {
+                        ForEach(group.members, id: \.self) { id in
+                            if let url = workspace.url(for: id) {
+                                tile(id: id, url: url, named: true, active: false)
+                                    .modifier(Ordering(workspace: workspace, item: Position(id, in: group.id)))
+                            } else {
+                                Button { edit(group.id) } label: {
+                                    VStack {
+                                        Image(systemName: "questionmark.app.dashed").font(.title)
+                                        Text("不可用").font(.caption)
+                                    }.frame(width: 82, height: 64)
+                                }
+                                .help(id + " · 点按整理分组")
+                                .modifier(Ordering(workspace: workspace, item: Position(id, in: group.id)))
+                            }
+                        }
                     }
+                }
+                .frame(height: CGFloat(min(3, (group.members.count + columns - 1) / columns) * 76))
+            }
+            if !group.saved.isEmpty {
+                Divider()
+                Button { workspace.resume(group) } label: {
+                    HStack {
+                        HStack(spacing: -7) {
+                            ForEach(group.saved, id: \.self) { id in
+                                if let url = workspace.url(for: id) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                                        .resizable().frame(width: 32, height: 32)
+                                }
+                            }
+                        }
+                        Text(group.saved.map { workspace.name(for: $0) }.joined(separator: " · "))
+                            .lineLimit(1).font(.callout)
+                        Spacer()
+                        Label("继续", systemImage: "arrow.right").foregroundStyle(Color.accentColor)
+                    }
+                    .contentShape(Rectangle())
                 }
             }
         }
+        .frame(width: width)
         .padding(16)
         .buttonStyle(.plain)
     }
 
     private func tile(id: String, url: URL, named: Bool, active: Bool) -> some View {
-        let name = (FileManager.default.displayName(atPath: url.path) as NSString).deletingPathExtension
+        let name = workspace.name(for: id)
         return Button {
             Task { await workspace.open(id) }
         } label: {
