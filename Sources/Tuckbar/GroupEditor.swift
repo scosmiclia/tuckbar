@@ -114,7 +114,7 @@ struct GroupEditor: View {
                 Spacer()
                 Text("拖动排序，或按 ⇧ 和方向键").font(.callout).foregroundStyle(.secondary)
             }
-            if let warning = workspace.store.warning ?? pickerWarning ?? workspace.failure {
+            if let warning = workspace.store.warning ?? pickerWarning ?? workspace.failure ?? workspace.confirmation {
                 Text(warning).font(.callout).foregroundStyle(.orange)
             }
         }

@@ -47,6 +47,17 @@ final class Workspace: NSObject, ObservableObject {
     @Published private(set) var running: [RunningApp] = []
     @Published private(set) var opening: String?
     @Published private(set) var failure: String?
+    @Published private(set) var confirmation: String?
+    private var confirmationTask: Task<Void, Never>?
+
+    private func confirm(_ message: String) {
+        confirmation = message
+        confirmationTask?.cancel()
+        confirmationTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            self?.confirmation = nil
+        }
+    }
     @Published var group: String? {
         didSet { failure = nil }
     }
@@ -137,7 +148,12 @@ final class Workspace: NSObject, ObservableObject {
                 }
             }
             let count = records.values.filter { $0.document != nil }.count
-            failure = store.warning ?? "已记录 \(records.count)/\(selection.saved.count) 个窗口、\(count) 个文稿"
+            let summary = "已记录 \(records.count)/\(selection.saved.count) 个窗口、\(count) 个文稿"
+            if records.count == selection.saved.count {
+                confirm(summary)
+            } else {
+                failure = summary + "。未获取的窗口保留原记录。"
+            }
         }
     }
 
@@ -187,7 +203,14 @@ final class Workspace: NSObject, ObservableObject {
     }
 
     func cancelResume() { resumeTask?.cancel() }
+    func menuUnavailable() {
+        clearFailure()
+        failure = "菜单入口已失效，请重新展开菜单栏项目"
+    }
+
     func clearFailure() {
+        confirmationTask?.cancel()
+        confirmation = nil
         failure = nil
         retryID = nil
         missingDocuments = []

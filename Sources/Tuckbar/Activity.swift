@@ -23,7 +23,7 @@ enum Signal: Equatable, Sendable {
 }
 
 enum Activity: Equatable {
-    case quiet, panel, music, problem, task(String, Double?), transient(Signal)
+    case quiet, panel, music, problem, confirmation(String), task(String, Double?), transient(Signal)
 
     static func current(expanded: Bool, hud: Signal?, issue: Bool, restoring: String?,
                         fraction: Double, signal: Signal?, music: Bool) -> Activity {

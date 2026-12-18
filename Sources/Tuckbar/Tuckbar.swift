@@ -6,7 +6,7 @@ private final class ShelfPanel: NSPanel {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var editor: NSWindow?
     private var settings: NSWindow?
     private let tray = NSPopover()
@@ -30,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         status.button?.target = self
         status.button?.action = #selector(toggleTray)
         tray.behavior = .transient
+        tray.delegate = self
+        top.delegate = self
         for surface in [panel, top] {
             surface.isOpaque = false
             surface.backgroundColor = .clear
@@ -89,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             tray.close()
             switch action {
+            case .close: break
             case .shelf: if panel.isVisible { hide() } else { show() }
             case .activity: activity.expanded.toggle()
             case .preferences: preferences()
@@ -107,6 +110,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         tray.contentViewController = NSHostingController(rootView: view)
         tray.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        tray.contentViewController = nil
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if activity.expanded { activity.expanded = false }
     }
 
     private func preferences() {
@@ -138,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let host = top.contentView { placeActivity(host.fittingSize) }
         if activity.expanded && !top.isKeyWindow { top.makeKeyAndOrderFront(nil) }
         else if !top.isVisible { top.orderFrontRegardless() }
+        if !activity.expanded && top.isKeyWindow { top.resignKey() }
     }
 
     private func placeActivity(_ size: CGSize) {

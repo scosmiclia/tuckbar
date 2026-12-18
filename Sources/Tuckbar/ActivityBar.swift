@@ -2,7 +2,9 @@ import SwiftUI
 
 extension ActivityCenter {
     func current(in workspace: Workspace) -> Activity {
-        Activity.current(expanded: expanded, hud: hud, issue: workspace.failure != nil || workspace.store.warning != nil,
+        if !expanded, hud == nil, workspace.failure == nil, workspace.store.warning == nil,
+           !workspace.busy, let note = workspace.confirmation { return .confirmation(note) }
+        return Activity.current(expanded: expanded, hud: hud, issue: workspace.failure != nil || workspace.store.warning != nil,
                          restoring: workspace.capturing ? "保存窗口" : workspace.resuming,
                          fraction: workspace.capturing ? 0 : Double(workspace.completed) / Double(max(1, workspace.total)),
                          signal: signal, music: playing)
@@ -24,6 +26,15 @@ struct ActivityBar: View {
         Group {
             if current == .panel {
                 deck.padding(16).frame(width: 334)
+            } else if case .task(let name, let fraction) = current, attached {
+                Button { center.expanded = true } label: {
+                    TideLine(fraction: fraction, moving: workspace.options.animate && !reduceMotion)
+                        .frame(width: notch + 12, height: 12).contentShape(Rectangle())
+                        .id(fraction == nil && !reduceMotion && workspace.options.animate)
+                }
+                .accessibilityLabel(name)
+                .accessibilityValue(fraction.map { String(Int($0 * 100)) + "%" } ?? "处理中")
+                .help(name)
             } else {
                 Button { center.expanded = true } label: {
                     summary(current)
@@ -48,6 +59,8 @@ struct ActivityBar: View {
     @ViewBuilder
     private func summary(_ state: Activity) -> some View {
         switch state {
+        case .confirmation(let text):
+            Label(text, systemImage: "checkmark").font(.callout)
         case .music:
             Label(center.title ?? "音乐", systemImage: "waveform")
                 .lineLimit(1).frame(maxWidth: 220).font(.callout)
@@ -142,5 +155,34 @@ struct ActivityBar: View {
     private func playback(_ label: String, _ symbol: String, _ action: ActivityCenter.Playback) -> some View {
         Button(label, systemImage: symbol) { center.control(action) }
             .labelStyle(.iconOnly).frame(width: 25, height: 24).help(label)
+    }
+}
+
+private struct TideLine: View {
+    let fraction: Double?
+    let moving: Bool
+    @State private var right = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let curve = Path { path in
+                path.move(to: CGPoint(x: 6, y: 1))
+                path.addQuadCurve(to: CGPoint(x: 17, y: 8), control: CGPoint(x: 9, y: 8))
+                path.addLine(to: CGPoint(x: width - 17, y: 8))
+                path.addQuadCurve(to: CGPoint(x: width - 6, y: 1), control: CGPoint(x: width - 9, y: 8))
+            }
+            let start: CGFloat = fraction == nil && right && moving ? 0.7 : 0
+            let length = CGFloat(fraction ?? 0.3)
+            curve.stroke(.white.opacity(0.28), lineWidth: 2)
+            curve.trim(from: start, to: min(1, start + max(length, 0.025)))
+                .stroke(.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .animation(moving ? .easeOut(duration: 0.2) : nil, value: fraction)
+        }
+        .onAppear {
+            if fraction == nil && moving {
+                withAnimation(.easeInOut(duration: 1.3).repeatForever(autoreverses: true)) { right = true }
+            }
+        }
     }
 }

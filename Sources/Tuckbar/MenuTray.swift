@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum MenuAction {
-    case shelf, edit, preferences, quit, activity
+    case shelf, edit, preferences, quit, activity, close
     case screen(Int), resume(AppGroup), open(String), locate(String, String)
 }
 
@@ -83,6 +83,7 @@ struct MenuTray: View {
                 .frame(height: CGFloat(min(4, saved.count) * 30))
                 .disabled(workspace.busy)
             }
+            MenuExtras(close: { action(.close) }, failure: { workspace.menuUnavailable() })
             Button("整理分组…", systemImage: "slider.horizontal.3") { action(.edit) }
             if workspace.options.top {
                 Button(activity.expanded ? "收起活动" : "活动面板", systemImage: "waveform") { action(.activity) }

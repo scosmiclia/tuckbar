@@ -7,15 +7,15 @@ private extension View {
         if solid {
             background(Color(nsColor: .windowBackgroundColor), in: shape)
         } else {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            glassEffect(.regular, in: shape)
-        } else {
+            #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                glassEffect(.regular, in: shape)
+            } else {
+                background(.regularMaterial, in: shape)
+            }
+            #else
             background(.regularMaterial, in: shape)
-        }
-        #else
-        background(.regularMaterial, in: shape)
-        #endif
+            #endif
         }
     }
 }
@@ -40,7 +40,7 @@ struct Shelf: View {
                     Button("停止") { workspace.cancelResume() }
                 }
                 .padding(10).surface(radius: 12)
-            } else if let message = workspace.failure ?? workspace.store.warning, workspace.group == nil, !workspace.options.top {
+            } else if let message = workspace.failure ?? workspace.store.warning ?? workspace.confirmation, workspace.group == nil, !workspace.options.top {
                 HStack {
                     Text(message).font(.callout).lineLimit(2)
                     if let id = workspace.retryID, let retry = workspace.store.layout.group(id) {
