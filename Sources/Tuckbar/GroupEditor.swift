@@ -8,6 +8,7 @@ struct GroupEditor: View {
     @State private var naming = false
     @State private var creating = false
     @State private var deleting = false
+    @State private var restoring = false
     @State private var pickerWarning: String?
 
     private var groups: [AppGroup] { workspace.store.layout.groups }
@@ -58,6 +59,19 @@ struct GroupEditor: View {
             }
             .disabled(trimmed.isEmpty || groups.contains { $0.name == trimmed && (creating || $0.id != selection) })
         }
+        .confirmationDialog("恢复此组的初始应用？本组的自定义选择和窗口记录会被清除。", isPresented: $restoring) {
+            Button("恢复默认内容", role: .destructive) {
+                if let preset = AppGroup.presets.first(where: { $0.id == selection }) {
+                    workspace.change { layout in
+                        layout.edit(selection) {
+                            $0.members = preset.members
+                            $0.saved = preset.saved
+                            $0.windows = nil
+                        }
+                    }
+                }
+            }
+        }
         .confirmationDialog("移除此分组及其继续组合？应用和文件会保留。", isPresented: $deleting) {
             Button("移除分组", role: .destructive) {
                 workspace.change { $0.remove(selection) }
@@ -96,6 +110,9 @@ struct GroupEditor: View {
                                 }
                             }
                         }
+                    }
+                    if AppGroup.presets.contains(where: { $0.id == group.id }) {
+                        Button("恢复此组默认内容…") { restoring = true }
                     }
                     Button("移除分组…", role: .destructive) { deleting = true }.disabled(groups.count == 1)
                 } label: { Image(systemName: "ellipsis.circle") }

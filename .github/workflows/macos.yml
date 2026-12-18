@@ -20,9 +20,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - run: git diff --check HEAD^ HEAD
       - run: swift --version
       - run: swift test
       - run: bash scripts/build-app.sh
@@ -33,7 +35,7 @@ jobs:
           codesign --verify --strict .build/Tuckbar.app
       - name: Check the running app in the macOS session
         run: swift scripts/check-launch.swift
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: matrix.os == 'xcode-27' && github.event_name == 'push'
         with:
           name: Tuckbar-arm64-development

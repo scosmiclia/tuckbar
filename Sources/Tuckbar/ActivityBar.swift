@@ -145,7 +145,7 @@ struct ActivityBar: View {
                     Text("\(volume)%").monospacedDigit()
                 }
             }
-            if center.signal == nil && workspace.failure == nil && !workspace.busy &&
+            if center.signal == nil && workspace.failure == nil && workspace.store.warning == nil && !workspace.busy &&
                 !workspace.options.music && center.volume == nil {
                 Text("暂无活动").foregroundStyle(.secondary)
             }

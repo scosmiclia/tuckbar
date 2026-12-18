@@ -30,7 +30,10 @@ private actor MenuLookup {
                   let names = actions as? [String], names.contains(kAXPressAction) else { continue }
             let id = UUID()
             elements[id] = item
-            let label = items.count == 1 ? name : name + " · " + String(index + 1)
+            var title: CFTypeRef?
+            AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &title)
+            let suffix = (title as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(50)) }
+            let label = items.count == 1 ? name : name + " · " + (suffix ?? String(index + 1))
             results.append(MenuExtra(id: id, pid: pid, bundleID: bundleID, name: label))
         }
         return results

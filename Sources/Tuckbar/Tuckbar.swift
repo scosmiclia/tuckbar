@@ -3,6 +3,14 @@ import Combine
 
 private final class ShelfPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    var shortcut: ((String) -> Bool)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if event.type == .keyDown, modifiers.isEmpty, !event.isARepeat, let key = event.charactersIgnoringModifiers?.lowercased(),
+           shortcut?(key) == true { return true }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 @MainActor
@@ -39,6 +47,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             surface.level = .floating
             surface.isReleasedWhenClosed = false
             surface.collectionBehavior = [.moveToActiveSpace, .ignoresCycle]
+        }
+        panel.shortcut = { [weak self] key in
+            guard let self else { return false }
+            switch key {
+            case "m": toggleTray()
+            case "a" where workspace.options.top: activity.expanded.toggle()
+            case "d":
+                let dark = panel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                workspace.options.theme = dark ? .light : .dark
+            default: return false
+            }
+            return true
         }
         workspace.optionsChanged = { [weak self] previous in self?.configure(previous) }
         workspace.objectWillChange.merge(with: activity.objectWillChange)
