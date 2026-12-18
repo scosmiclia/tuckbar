@@ -31,6 +31,8 @@ jobs:
           test -s .build/Tuckbar.app/Contents/Resources/Tuckbar.icns
           plutil -lint .build/Tuckbar.app/Contents/Info.plist
           codesign --verify --strict .build/Tuckbar.app
+      - name: Check the running app in the macOS session
+        run: swift scripts/check-launch.swift
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'xcode-27' && github.event_name == 'push'
         with:

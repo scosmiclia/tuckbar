@@ -4,7 +4,7 @@ import SwiftUI
 
 @MainActor
 final class Workspace: NSObject, ObservableObject {
-    @Published var options = DesktopOptions.load() {
+    @Published var options: DesktopOptions {
         didSet {
             options.persist()
             if oldValue != options { optionsChanged?(oldValue) }
@@ -17,7 +17,7 @@ final class Workspace: NSObject, ObservableObject {
         else { options.favorites.append(id) }
     }
 
-    @Published private(set) var store = LayoutStore()
+    @Published private(set) var store: LayoutStore
     @Published private(set) var activeGroup: String?
     @Published private(set) var resuming: String?
     private var resumeTask: Task<Void, Never>?
@@ -64,7 +64,9 @@ final class Workspace: NSObject, ObservableObject {
 
     private let system = NSWorkspace.shared
 
-    override init() {
+    init(store: LayoutStore = LayoutStore(), options: DesktopOptions = DesktopOptions.load()) {
+        self.store = store
+        self.options = options
         super.init()
         for event in [NSWorkspace.didLaunchApplicationNotification,
                       NSWorkspace.didTerminateApplicationNotification,
