@@ -36,6 +36,12 @@ struct Shelf: View {
             } else if let message = workspace.failure ?? workspace.store.warning, workspace.group == nil {
                 HStack {
                     Text(message).font(.callout).lineLimit(2)
+                    if let id = workspace.retryID, let retry = workspace.store.layout.group(id) {
+                        if let missing = workspace.missingDocuments.first {
+                            Button("重新定位") { workspace.bindDocument(groupID: id, appID: missing) }
+                        }
+                        Button("重试") { workspace.resume(retry) }
+                    }
                     if workspace.failure != nil {
                         Button("关闭", systemImage: "xmark") { workspace.clearFailure() }.labelStyle(.iconOnly)
                     }
@@ -152,8 +158,11 @@ struct Shelf: View {
             HStack {
                 Text(group.name).font(.headline).lineLimit(1)
                 Spacer()
-                Button("整理分组", systemImage: "ellipsis") { edit(group.id) }
-                    .labelStyle(.iconOnly).frame(width: 28, height: 22).help("整理分组")
+                Menu {
+                    Button("整理分组…") { edit(group.id) }
+                    Button("保存所选窗口…") { workspace.capture(group) }.disabled(group.saved.isEmpty)
+                } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("分组选项")
             }
             if let message = workspace.failure ?? workspace.store.warning {
                 Text(message).font(.callout).foregroundStyle(.secondary)

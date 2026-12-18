@@ -1,14 +1,18 @@
 name: macOS
 on:
-  pull_request:
   push:
-    branches: [main, codex/native-launcher]
+  pull_request:
+
+concurrency:
+  group: swift-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: macos-26
     timeout-minutes: 12
     steps:

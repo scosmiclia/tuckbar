@@ -86,6 +86,17 @@ struct GroupEditor: View {
                         }
                     }
                     Divider()
+                    Button("保存所选窗口…") { workspace.capture(group) }.disabled(group.saved.isEmpty)
+                    if let windows = group.windows, !windows.isEmpty {
+                        ForEach(group.saved.filter { windows[$0] != nil }, id: \.self) { id in
+                            Menu(workspace.name(for: id)) {
+                                Button("重新定位文稿…") { workspace.bindDocument(groupID: group.id, appID: id) }
+                                Button("忘记文稿和窗口位置") {
+                                    workspace.change { $0.edit(group.id) { $0.windows?[id] = nil } }
+                                }
+                            }
+                        }
+                    }
                     Button("移除分组…", role: .destructive) { deleting = true }.disabled(groups.count == 1)
                 } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("分组选项")
@@ -103,7 +114,7 @@ struct GroupEditor: View {
                 Spacer()
                 Text("拖动排序，或按 ⇧ 和方向键").font(.callout).foregroundStyle(.secondary)
             }
-            if let warning = workspace.store.warning ?? pickerWarning {
+            if let warning = workspace.store.warning ?? pickerWarning ?? workspace.failure {
                 Text(warning).font(.callout).foregroundStyle(.orange)
             }
         }

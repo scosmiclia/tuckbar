@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import SwiftUI
 
 @MainActor
@@ -8,7 +9,14 @@ final class Workspace: NSObject, ObservableObject {
     @Published private(set) var resuming: String?
     private var resumeTask: Task<Void, Never>?
 
-    var busy: Bool { opening != nil || resuming != nil }
+    @Published private(set) var capturing = false
+    @Published private(set) var completed = 0
+    @Published private(set) var total = 0
+    @Published private(set) var missingDocuments: [String] = []
+    @Published private(set) var retryID: String?
+    private let access = WindowAccess()
+
+    var busy: Bool { opening != nil || resuming != nil || capturing }
 
     func change(_ apply: (inout GroupLayout) -> Void) {
         let previous = activeGroup.flatMap { store.layout.group($0) }
@@ -79,13 +87,77 @@ final class Workspace: NSObject, ObservableObject {
         }
     }
 
+    func capture(_ selection: AppGroup) {
+        guard !busy, !selection.saved.isEmpty else { return }
+        group = nil
+        let alert = NSAlert()
+        alert.messageText = "保存「\(selection.name)」的窗口？"
+        alert.informativeText = "读取所选应用各自聚焦的标准窗口。需要辅助功能权限，拒绝后仍可启动应用。只在本机保存，成功获取的窗口会替换旧记录。"
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = "同时记住应用提供的本地文稿路径"
+        alert.suppressionButton?.state = .off
+        alert.addButton(withTitle: "保存")
+        alert.addButton(withTitle: "取消")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let documents = alert.suppressionButton?.state == .on
+        guard AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) else {
+            failure = "未获得辅助功能权限。授权后请再次保存。"
+            return
+        }
+        capturing = true
+        refresh()
+        let areas = DisplayArea.current()
+        Task {
+            var records: [String: SavedWindow] = [:]
+            for id in selection.saved {
+                if let app = running.first(where: { $0.id == id }) {
+                    records[id] = await access.capture(pid: app.pid, areas: areas, includeDocument: documents)
+                }
+            }
+            capturing = false
+            if !records.isEmpty {
+                change { layout in
+                    layout.edit(selection.id) { group in
+                        group.windows = (group.windows ?? [:]).merging(records) { _, new in new }
+                    }
+                }
+            }
+            let count = records.values.filter { $0.document != nil }.count
+            failure = store.warning ?? "已记录 \(records.count)/\(selection.saved.count) 个窗口、\(count) 个文稿"
+        }
+    }
+
+    func bindDocument(groupID: String, appID: String) {
+        guard !busy else { return }
+        let picker = NSOpenPanel()
+        picker.title = "选择由「" + name(for: appID) + "」打开的文稿"
+        picker.canChooseDirectories = false
+        picker.allowsMultipleSelection = false
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        guard SavedWindow.readable(url) else {
+            failure = "请选取可读取的本地普通文稿"
+            return
+        }
+        change { layout in layout.edit(groupID) { $0.windows?[appID]?.document = url } }
+        missingDocuments.removeAll { $0 == appID }
+        failure = "已更新文稿，可重新继续"
+    }
+
     func resume(_ selection: AppGroup) {
         guard !busy, !selection.saved.isEmpty else { return }
         group = nil
         activeGroup = nil
         resuming = selection.name
+        retryID = nil
+        missingDocuments = []
+        completed = 0
+        total = selection.saved.count
         resumeTask = Task {
-            let result = await ResumeResult.run(selection.saved) { await self.launch($0) }
+            let result = await ResumeResult.run(selection.saved) { id in
+                let success = await self.restore(id, record: selection.windows?[id])
+                self.completed += 1
+                return success
+            }
             resuming = nil
             resumeTask = nil
             if result.cancelled {
@@ -93,13 +165,43 @@ final class Workspace: NSObject, ObservableObject {
             } else if result.failed.isEmpty {
                 activeGroup = selection.id
             } else {
-                failure = "未能打开 " + result.failed.map { name(for: $0) }.joined(separator: "、")
+                retryID = selection.id
+                let reason = missingDocuments.isEmpty ? "未能完整恢复 " : "文稿不可用 · "
+                failure = reason + result.failed.map { name(for: $0) }.joined(separator: "、")
             }
         }
     }
 
     func cancelResume() { resumeTask?.cancel() }
-    func clearFailure() { failure = nil }
+    func clearFailure() {
+        failure = nil
+        retryID = nil
+        missingDocuments = []
+    }
+
+    private func restore(_ id: String, record: SavedWindow?) async -> Bool {
+        guard let record else { return await launch(id) }
+        if let document = record.document {
+            guard SavedWindow.readable(document) else {
+                missingDocuments.append(id)
+                _ = await launch(id)
+                return false
+            }
+            guard let url = url(for: id) else { return false }
+            let opened = await withCheckedContinuation { continuation in
+                system.open([document], withApplicationAt: url, configuration: NSWorkspace.OpenConfiguration()) { app, error in
+                    continuation.resume(returning: app != nil && error == nil)
+                }
+            }
+            guard opened else { return false }
+            refresh()
+        } else if !(await launch(id)) {
+            return false
+        }
+        guard !Task.isCancelled, let app = running.first(where: { $0.id == id }),
+              let frame = record.frame(in: DisplayArea.current()) else { return false }
+        return await access.restore(pid: app.pid, saved: record, frame: frame)
+    }
 
     private func launch(_ id: String) async -> Bool {
         opening = id

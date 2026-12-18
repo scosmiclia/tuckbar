@@ -6,6 +6,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
     var symbol: String
     var members: [String]
     var saved: [String]
+    var windows: [String: SavedWindow]?
 
     init(id: String = UUID().uuidString, name: String, symbol: String = "folder",
          members: [String] = [], saved: [String] = []) {
@@ -23,11 +24,15 @@ struct AppGroup: Identifiable, Codable, Equatable {
     mutating func remove(_ id: String) {
         members.removeAll { $0 == id }
         saved.removeAll { $0 == id }
+        windows?[id] = nil
     }
 
     mutating func toggleSaved(_ id: String) {
         guard members.contains(id) else { return }
-        if saved.contains(id) { saved.removeAll { $0 == id } }
+        if saved.contains(id) {
+            saved.removeAll { $0 == id }
+            windows?[id] = nil
+        }
         else if saved.count < 2 { saved.append(id) }
     }
 
@@ -51,7 +56,7 @@ struct AppGroup: Identifiable, Codable, Equatable {
 }
 
 /// A nil parent identifies a group. Members are ordered only within their own group.
-struct Position: Codable, Equatable {
+struct Position: Codable, Equatable, Sendable {
     let parent: String?
     let id: String
 
@@ -75,6 +80,7 @@ struct GroupLayout: Codable, Equatable {
                 && members.count == group.members.count && !members.contains("")
                 && group.saved.count <= 2 && Set(group.saved).count == group.saved.count
                 && members.isSuperset(of: group.saved)
+                && (group.windows ?? [:]).allSatisfy { group.saved.contains($0.key) && $0.value.valid }
         }
     }
 
