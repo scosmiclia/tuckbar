@@ -8,7 +8,7 @@ Tuckbar 想把 Dock、菜单栏和工作区连在一起。你可以按自己做�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/desktop-night.webp">
-  <img src="docs/desktop-day.webp" alt="Tuckbar 早期交互原型，展示桌面启动器、展开的创作分组和菜单栏状态入口。" width="100%">
+  <img src="docs/desktop-day.webp" alt="Tuckbar 交互原型，潮汐桌面展开写作分组，右侧保留运行中的应用。" width="100%">
 </picture>
 
 ## 我们想做的桌面
@@ -28,9 +28,24 @@ Tuckbar 想把 Dock、菜单栏和工作区连在一起。你可以按自己做�
 
 ## 当前进展
 
-项目处于**交互设计阶段**。第一版用一个独立的 HTML 桌面验证应用组织、任务切换和菜单栏交互。工作区恢复与真实系统集成仍在规划中，尚未发布原生应用。
+**Tide 04** 是当前的交互设计基线。打开 [desktop.html](prototypes/desktop.html)，点击 **Download raw file** 后用浏览器离线体验。窗口、文稿、音频和下载均为模拟，布局和偏好仅保存在浏览器本地。
 
-打开 [desktop.html](prototypes/desktop.html)，点击 GitHub 文件页右上角的 **Download raw file**，下载后用浏览器打开即可离线体验。所有应用和窗口均为模拟，原型只在浏览器本地保存排序，不会读取或修改你的 Mac 配置。
+1. 点「写作」选择应用。拖动分组或组内应用，刷新检查顺序。用数字键 1 到 5 打开分组，按 Shift 和方向键排序，Esc 收起。
+2. 点「继续」恢复一组窗口。在菜单的设置中模拟文稿移动，检查是否保留能恢复的窗口。
+3. 点「连续演示」，观察音乐、下载进度、音量和中断提示如何交接。按 A 展开活动面板。按 D 切换明暗，再试外接屏、双屏及「模拟事件」里的拥挤菜单栏。
+
+原生实现从[启动与切换](docs/architecture.md#原生实现顺序)开始。原型里的活动与工作区恢复尚未接入系统。
+
+### 在 Mac 上预览系统图标
+
+公开 HTML 使用自绘图形。在仓库根目录运行以下命令，将固定清单中的系统图标嵌入本地副本，缺少图标时保留插画。
+
+```sh
+python3 prototypes/local_icons.py
+open .build/Tuckbar-local.html
+```
+
+要比较 macOS 27 壁纸，可以在脚本后加 `--wallpapers light.jpg dark.jpg`，指定自己提供的两张 JPEG。脚本不扫描个人桌面。生成文件包含本机素材，已由 Git 忽略，请勿上传。
 
 ## 参与设计
 
