@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15, macos-26, xcode-27]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -25,4 +25,16 @@ jobs:
           persist-credentials: false
       - run: swift --version
       - run: swift test
-      - run: swift build -c release
+      - run: bash scripts/build-app.sh
+      - name: Verify staged app
+        run: |
+          test -s .build/Tuckbar.app/Contents/Resources/Tuckbar.icns
+          plutil -lint .build/Tuckbar.app/Contents/Info.plist
+          codesign --verify --strict .build/Tuckbar.app
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'xcode-27' && github.event_name == 'push'
+        with:
+          name: Tuckbar-arm64-development
+          path: .build/Tuckbar.zip
+          if-no-files-found: error
+          retention-days: 7

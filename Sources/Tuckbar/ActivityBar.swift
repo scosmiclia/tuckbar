@@ -127,7 +127,7 @@ struct ActivityBar: View {
             if let volume = center.volume {
                 HStack {
                     Image(systemName: "speaker.wave.2")
-                    Slider(value: Binding(get: { Double(center.volume ?? volume) }, set: center.setVolume), in: 0...100)
+                    Slider(value: Binding(get: { Double(center.volume ?? volume) }, set: { newValue in center.setVolume(newValue) }), in: 0...100)
                         .accessibilityLabel("系统输出音量")
                     Text("\(volume)%").monospacedDigit()
                 }
