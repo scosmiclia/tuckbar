@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 
 private final class ShelfPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -7,6 +8,13 @@ private final class ShelfPanel: NSPanel {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var editor: NSWindow?
+    private var settings: NSWindow?
+    private let tray = NSPopover()
+    private let activity = ActivityCenter()
+    private var subscriptions = Set<AnyCancellable>()
+    private var display: UInt32?
+    private let top = ShelfPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
     private let workspace = Workspace()
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = ShelfPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -19,32 +27,125 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             status.length = NSStatusItem.variableLength
             status.button?.title = "Tuckbar"
         }
-        let menu = NSMenu()
-        menu.addItem(withTitle: "显示或隐藏启动器", action: #selector(toggle), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "整理分组…", action: #selector(organize), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "退出 Tuckbar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        status.menu = menu
-
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hidesOnDeactivate = false
-        panel.level = .floating
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.moveToActiveSpace, .ignoresCycle]
+        status.button?.target = self
+        status.button?.action = #selector(toggleTray)
+        tray.behavior = .transient
+        for surface in [panel, top] {
+            surface.isOpaque = false
+            surface.backgroundColor = .clear
+            surface.hidesOnDeactivate = false
+            surface.level = .floating
+            surface.isReleasedWhenClosed = false
+            surface.collectionBehavior = [.moveToActiveSpace, .ignoresCycle]
+        }
+        workspace.optionsChanged = { [weak self] previous in self?.configure(previous) }
+        workspace.objectWillChange.merge(with: activity.objectWillChange)
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.syncActivity() }
+            }.store(in: &subscriptions)
+        configure(nil)
         show()
     }
 
+    private func configure(_ previous: DesktopOptions?) {
+        let options = workspace.options
+        switch options.theme {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+        if previous?.sound != options.sound || previous?.music != options.music ||
+            previous?.signals != options.signals || previous?.top != options.top {
+            activity.configure(sound: options.top && options.sound, music: options.top && options.music,
+                               signals: options.top && options.signals)
+        }
+        if !options.top { activity.expanded = false }
+        tray.animates = options.animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    private var screen: NSScreen? {
+        if let display, let selected = NSScreen.screens.first(where: { $0.tuckbarNumber == display }) {
+            return selected
+        }
+        return status.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first
+    }
+
     func applicationDidChangeScreenParameters(_ notification: Notification) {
+        tray.close()
+        top.orderOut(nil)
+        top.contentView = nil
         if panel.isVisible { show() }
+        syncActivity()
     }
 
-    @objc private func toggle() {
-        if panel.isVisible { hide() } else { show() }
+    @objc private func toggleTray() {
+        guard let button = status.button else { return }
+        if tray.isShown { tray.close(); return }
+        let screens = NSScreen.screens
+        let current = screen?.tuckbarNumber
+        let view = MenuTray(workspace: workspace, activity: activity, visible: panel.isVisible,
+                            displays: screens.map(\.localizedName),
+                            selected: screens.firstIndex(where: { $0.tuckbarNumber == current })) { [weak self] action in
+            guard let self else { return }
+            tray.close()
+            switch action {
+            case .shelf: if panel.isVisible { hide() } else { show() }
+            case .activity: activity.expanded.toggle()
+            case .preferences: preferences()
+            case .quit: NSApp.terminate(nil)
+            case .edit: if let first = workspace.store.layout.groups.first { edit(first.id) }
+            case .screen(let index):
+                guard screens.indices.contains(index) else { return }
+                display = screens[index].tuckbarNumber
+                top.contentView = nil
+                if panel.isVisible { show() }
+                syncActivity()
+            case .resume(let group): workspace.resume(group)
+            case .open(let id): Task { await self.workspace.open(id) }
+            case .locate(let group, let app): workspace.bindDocument(groupID: group, appID: app)
+            }
+        }
+        tray.contentViewController = NSHostingController(rootView: view)
+        tray.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
-    @objc private func organize() {
-        if let first = workspace.store.layout.groups.first { edit(first.id) }
+    private func preferences() {
+        if settings == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: Preferences(workspace: workspace)))
+            window.title = "Tuckbar 设置"
+            window.isReleasedWhenClosed = false
+            window.center()
+            settings = window
+        }
+        NSApp.activate()
+        settings?.makeKeyAndOrderFront(nil)
+    }
+
+    private func syncActivity() {
+        guard workspace.options.top, let screen,
+              activity.current(in: workspace) != .quiet else {
+            top.orderOut(nil)
+            return
+        }
+        if top.contentView == nil {
+            let view = ActivityBar(workspace: workspace, center: activity, notch: screen.tuckbarCutout) { [weak self] size in
+                self?.placeActivity(size)
+            }
+            let host = NSHostingView(rootView: view)
+            host.sizingOptions = []
+            top.contentView = host
+        }
+        if let host = top.contentView { placeActivity(host.fittingSize) }
+        if activity.expanded && !top.isKeyWindow { top.makeKeyAndOrderFront(nil) }
+        else if !top.isVisible { top.orderFrontRegardless() }
+    }
+
+    private func placeActivity(_ size: CGSize) {
+        guard let screen, size.width > 0, size.height > 0 else { return }
+        let inset = max(screen.safeAreaInsets.top, screen.frame.maxY - screen.visibleFrame.maxY)
+        let edge = screen.frame.maxY - inset - (screen.tuckbarCutout > 0 ? 0 : 6)
+        top.setFrame(CGRect(x: (screen.frame.midX - size.width / 2).rounded(), y: edge - size.height,
+                            width: size.width, height: size.height), display: true)
     }
 
     private func edit(_ id: String) {
@@ -68,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func show() {
-        guard let screen = status.button?.window?.screen ?? NSScreen.main else { return }
+        guard let screen else { return }
         let frame = screen.visibleFrame.insetBy(dx: 12, dy: 10)
         workspace.refresh()
         let view = Shelf(workspace: workspace, maxWidth: frame.width, edit: { [weak self] in self?.edit($0) }) { [weak self] size in
@@ -87,9 +188,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+private extension NSScreen {
+    var tuckbarNumber: UInt32? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
+    var tuckbarCutout: CGFloat {
+        guard safeAreaInsets.top > 0, let left = auxiliaryTopLeftArea, let right = auxiliaryTopRightArea else { return 0 }
+        return max(0, right.minX - left.maxX)
+    }
+}
+
 @main
 enum Tuckbar {
     @MainActor static func main() {
+        let args = CommandLine.arguments
+        if args.count == 3, args[1] == "signal", Signal(args[2]) != nil {
+            DistributedNotificationCenter.default().postNotificationName(
+                ActivityCenter.notification, object: args[2], userInfo: nil, deliverImmediately: true
+            )
+            return
+        }
+        if args.dropFirst().first == "signal" {
+            print("signal download:0…100 | waiting | interrupted | brightness:0…100 | clear")
+            exit(64)
+        }
         let application = NSApplication.shared
         let delegate = AppDelegate()
         application.setActivationPolicy(.accessory)

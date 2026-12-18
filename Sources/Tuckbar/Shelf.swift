@@ -2,8 +2,11 @@ import SwiftUI
 
 private extension View {
     @ViewBuilder
-    func surface(radius: CGFloat) -> some View {
+    func surface(radius: CGFloat, solid: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if solid {
+            background(Color(nsColor: .windowBackgroundColor), in: shape)
+        } else {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
             glassEffect(.regular, in: shape)
@@ -13,6 +16,7 @@ private extension View {
         #else
         background(.regularMaterial, in: shape)
         #endif
+        }
     }
 }
 
@@ -22,18 +26,21 @@ struct Shelf: View {
     let edit: (String) -> Void
     let resize: (CGSize) -> Void
     let dismiss: () -> Void
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var compact: Bool { workspace.options.compact }
     @FocusState private var focusedGroup: String?
 
     var body: some View {
         VStack(spacing: 10) {
-            if let name = workspace.resuming {
+            if let name = workspace.resuming, !workspace.options.top {
                 HStack {
                     ProgressView().controlSize(.small)
                     Text("正在继续「" + name + "」").lineLimit(1).frame(maxWidth: 240)
                     Button("停止") { workspace.cancelResume() }
                 }
                 .padding(10).surface(radius: 12)
-            } else if let message = workspace.failure ?? workspace.store.warning, workspace.group == nil {
+            } else if let message = workspace.failure ?? workspace.store.warning, workspace.group == nil, !workspace.options.top {
                 HStack {
                     Text(message).font(.callout).lineLimit(2)
                     if let id = workspace.retryID, let retry = workspace.store.layout.group(id) {
@@ -69,6 +76,9 @@ struct Shelf: View {
                             ForEach(workspace.running) { app in
                                 tile(id: app.id, url: app.url, named: false, active: app.isFrontmost)
                                     .contextMenu {
+                                        Button(workspace.options.favorites.contains(app.id) ? "取消菜单栏收藏" : "收藏到菜单栏") {
+                                            workspace.toggleFavorite(app.id)
+                                        }
                                         Menu("添加到分组") {
                                             ForEach(groups) { group in
                                                 Button(group.name) {
@@ -85,8 +95,10 @@ struct Shelf: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 68)
-            .surface(radius: 27)
+            .frame(height: compact ? 58 : 68)
+            .surface(radius: compact ? 23 : 27, solid: workspace.options.opaque || reduceTransparency)
+            .animation(workspace.options.animate && !reduceMotion ? .easeOut(duration: 0.16) : nil,
+                       value: workspace.running.map(\.id))
             .disabled(workspace.busy)
         }
         .buttonStyle(.plain)
@@ -107,12 +119,12 @@ struct Shelf: View {
 
     private var groupWidth: CGFloat {
         let available = workspace.running.isEmpty ? maxWidth - 24 : maxWidth * 0.55
-        return min(available, CGFloat(groups.count * 46 - 4))
+        return min(available, CGFloat(groups.count * (compact ? 40 : 46) - 4))
     }
 
     private var runningWidth: CGFloat {
         let available = maxWidth - groupWidth - 45
-        return min(max(52, available), CGFloat(workspace.running.count * 56 - 4))
+        return min(max(52, available), CGFloat(workspace.running.count * (compact ? 46 : 56) - 4))
     }
 
     private func groupButton(_ group: AppGroup) -> some View {
@@ -128,7 +140,7 @@ struct Shelf: View {
         } label: {
             Image(systemName: group.symbol)
                 .font(.system(size: 21, weight: .medium))
-                .frame(width: 42, height: 44)
+                .frame(width: compact ? 36 : 42, height: 44)
                 .overlay(alignment: .bottom) {
                     if workspace.activeGroup == group.id {
                         Image(systemName: "water.waves").font(.system(size: 8, weight: .bold))
@@ -224,7 +236,7 @@ struct Shelf: View {
         } label: {
             VStack(spacing: 3) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                    .resizable().frame(width: 48, height: 48)
+                    .resizable().frame(width: compact && !named ? 38 : 48, height: compact && !named ? 38 : 48)
                     .overlay { if workspace.opening == id { ProgressView().controlSize(.small) } }
                 if named {
                     Text(name).lineLimit(1).font(.caption)
@@ -232,7 +244,7 @@ struct Shelf: View {
                     Circle().frame(width: 4, height: 4).opacity(active ? 1 : 0)
                 }
             }
-            .frame(width: named ? 82 : 52)
+            .frame(width: named ? 82 : (compact ? 42 : 52))
             .contentShape(Rectangle())
         }
         .help(name)

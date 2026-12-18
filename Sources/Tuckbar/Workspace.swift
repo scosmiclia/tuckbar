@@ -4,6 +4,19 @@ import SwiftUI
 
 @MainActor
 final class Workspace: NSObject, ObservableObject {
+    @Published var options = DesktopOptions.load() {
+        didSet {
+            options.persist()
+            if oldValue != options { optionsChanged?(oldValue) }
+        }
+    }
+    var optionsChanged: ((DesktopOptions) -> Void)?
+
+    func toggleFavorite(_ id: String) {
+        if options.favorites.contains(id) { options.favorites.removeAll { $0 == id } }
+        else { options.favorites.append(id) }
+    }
+
     @Published private(set) var store = LayoutStore()
     @Published private(set) var activeGroup: String?
     @Published private(set) var resuming: String?
@@ -79,7 +92,7 @@ final class Workspace: NSObject, ObservableObject {
 
     func open(_ id: String) async {
         guard !busy else { return }
-        failure = nil
+        clearFailure()
         if await launch(id) {
             group = nil
         } else {
@@ -90,6 +103,7 @@ final class Workspace: NSObject, ObservableObject {
     func capture(_ selection: AppGroup) {
         guard !busy, !selection.saved.isEmpty else { return }
         group = nil
+        clearFailure()
         let alert = NSAlert()
         alert.messageText = "保存「\(selection.name)」的窗口？"
         alert.informativeText = "读取所选应用各自聚焦的标准窗口。需要辅助功能权限，拒绝后仍可启动应用。只在本机保存，成功获取的窗口会替换旧记录。"

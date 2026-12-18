@@ -97,9 +97,9 @@ actor WindowAccess {
     }
 
     private func standard(_ window: AXUIElement) -> Bool {
-        (attribute(window, kAXSubroleAttribute) as? String) == kAXStandardWindowSubrole
-            && (attribute(window, kAXMinimizedAttribute) as? Bool) != true
-            && (attribute(window, "AXFullScreen") as? Bool) != true
+        guard (attribute(window, kAXSubroleAttribute) as? String) == kAXStandardWindowSubrole else { return false }
+        guard (attribute(window, kAXMinimizedAttribute) as? Bool) != true else { return false }
+        return (attribute(window, "AXFullScreen") as? Bool) != true
     }
 
     func capture(pid: pid_t, areas: [DisplayArea], includeDocument: Bool) -> SavedWindow? {
